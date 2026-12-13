@@ -74,6 +74,31 @@ const defaultPresets: NormalLampPreset[] = [
 
 type ScheduleItem = { name: string; time: Date; timezone?: string };
 type Schedule = { items: ScheduleItem[]; error: string | null };
+type CityPlace = {
+  name: string;
+  latitude: number;
+  longitude: number;
+  country?: string;
+  countryCode?: string;
+  admin1?: string;
+};
+
+function isUnitedStatesPlace(place: CityPlace) {
+  return place.countryCode?.toUpperCase() === 'US' || place.country?.toLowerCase() === 'united states';
+}
+
+function cityPlaceLabel(place: CityPlace) {
+  const parts = [place.name];
+  if (isUnitedStatesPlace(place) && place.admin1) parts.push(place.admin1);
+  if (place.country) parts.push(place.country);
+  return parts.join(', ');
+}
+
+function selectedCityName(place: CityPlace) {
+  return isUnitedStatesPlace(place) && place.admin1
+    ? `${place.name}, ${place.admin1}`
+    : place.name;
+}
 
 type SelectedLight =
   | { kind: 'color'; key: string; label: string; purpose: string }
@@ -349,7 +374,7 @@ function Home() {
   // Prayer schedule drawer state inside Prayer times card
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [places, setPlaces] = useState<{ name: string; latitude: number; longitude: number; country?: string }[]>([]);
+  const [places, setPlaces] = useState<CityPlace[]>([]);
   const [placeLoading, setPlaceLoading] = useState(false);
 
   // Light pill selection & inline RGB editor state inside Lamp status card
@@ -508,7 +533,14 @@ function Home() {
       const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(search.trim())}&count=5&language=en&format=json`);
       if (!res.ok) throw new Error();
       const payload = await res.json();
-      const results = (payload.results ?? []).map((p: any) => ({ name: p.name, latitude: p.latitude, longitude: p.longitude, country: p.country }));
+      const results = (payload.results ?? []).map((p: any): CityPlace => ({
+        name: p.name,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        country: p.country,
+        countryCode: p.country_code,
+        admin1: p.admin1,
+      }));
       setPlaces(results);
       if (!results.length) showToast('No places found. Try another city.');
     } catch {
@@ -518,16 +550,16 @@ function Home() {
     }
   };
 
-  const selectPlace = (place: { name: string; latitude: number; longitude: number; country?: string }) => {
+  const selectPlace = (place: CityPlace) => {
     setPlaces([]);
     setSearch('');
     persistSettings({
       ...toSettingsInput(data),
-      city: place.name,
+      city: selectedCityName(place),
       latitude: place.latitude,
       longitude: place.longitude,
       timezone: null,
-    }, `${place.name} selected`);
+    }, `${selectedCityName(place)} selected`);
   };
 
   const locate = () => {
@@ -671,9 +703,15 @@ function Home() {
       : 'Light mode'
     : null;
 
+  const activeAthkarColorKey = activeAthkar[0]?.item === 'Morning athkar' ? 'morningAthkar' : 'eveningAthkar';
+  const programmedReminderColor = activePrayer
+    ? data.colors[activePrayer]
+    : activeAthkar.length > 0
+      ? data.colors[activeAthkarColorKey]
+      : undefined;
   const heroColor: RgbColor = previewEnabled
     ? (selectedLight ? editingColor : (data.demoTop ?? presets[safePresetIndex]))
-    : (selectedLight?.kind === 'preset' ? editingColor : presets[safePresetIndex]);
+    : (programmedReminderColor ?? (selectedLight?.kind === 'preset' ? editingColor : presets[safePresetIndex]));
 
   return <Layout>
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start' }}>
@@ -784,7 +822,7 @@ function Home() {
               onClick={() => selectPlace(p)}
               data-testid={`button-place-${i}`}
             >
-              {p.name}{p.country ? `, ${p.country}` : ''}
+              {cityPlaceLabel(p)}
             </button>)}
           </div>}
 
