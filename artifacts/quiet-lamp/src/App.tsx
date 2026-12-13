@@ -189,6 +189,13 @@ function countdownClock(date: Date, now: Date) {
   const seconds = Math.max(0, Math.floor((date.getTime() - now.getTime()) / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
+function timeUntilPrayer(date: Date, now: Date) {
+  const totalMinutes = Math.max(0, Math.ceil((date.getTime() - now.getTime()) / 60_000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return totalMinutes > 0 ? `${totalMinutes} min` : 'now';
+}
 function asHex(color?: RgbColor) {
   if (!color) return '#78968a';
   return `#${[color.r, color.g, color.b].map((n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0')).join('')}`;
@@ -424,6 +431,9 @@ function Home() {
   ] : [];
   const completedToday = historyQuery.data ?? [];
   const activePrayer = prayerNotifsOn ? activePrayerName(prayerItems, now) : null;
+  const currentReminder = activePrayer ?? activeAthkar[0]?.item ?? null;
+  const secondaryReminders = activePrayer ? activeAthkar : activeAthkar.slice(1);
+  const activePrayerTime = activePrayer ? prayerItems.find((item) => item.name === activePrayer)?.time : undefined;
   const prayerIsActive = Boolean(activePrayer);
   const activeChoices = [
     ...(prayerIsActive && activePrayer ? [{ item: activePrayer, category: 'prayer' as const }] : []),
@@ -682,12 +692,21 @@ function Home() {
 
     <section className="panel hero-panel" style={{ padding: '25px 28px', marginTop: 24 }}>
       <div>
-        <div className="eyebrow">Next reminder</div>
-        <div style={{ fontSize: 27, fontWeight: 600, letterSpacing: '-.055em', marginTop: 7 }}>
-          {nextPrayer?.name ?? (activeChoices[0]?.item ?? (data.latitude == null ? 'Set your location' : 'No reminder ahead'))}
+        <div className="eyebrow">Current reminder</div>
+        <div style={{ fontSize: 27, fontWeight: 600, letterSpacing: '-.055em', marginTop: 7 }} data-testid="text-current-reminder">
+          {currentReminder ?? (data.latitude == null ? 'Set your location' : 'No active reminder')}
         </div>
-        <div className="subtle" style={{ marginTop: 4 }}>
-          {nextPrayer ? `At ${fmtTime(nextPrayer.time)}` : data.latitude == null ? 'Choose a location in Prayer times below.' : 'Your lamp is in a quiet moment.'}
+        <div className="subtle" style={{ marginTop: 4 }} data-testid="text-current-reminder-detail">
+          {activePrayer ? `Prayer began at ${fmtTime(activePrayerTime)}` : currentReminder ? 'Active now' : data.latitude == null ? 'Choose a location in Prayer times below.' : 'Your lamp is in a quiet moment.'}
+        </div>
+        {secondaryReminders.length > 0 && <div className="subtle hero-secondary-reminders" data-testid="text-secondary-reminders">
+          Also active · {secondaryReminders.map((entry) => entry.item).join(' · ')}
+        </div>}
+        <div className="hero-next-prayer" role="status" aria-live="polite" data-testid="status-next-prayer-countdown">
+          <span className="eyebrow">Next prayer</span>
+          {nextPrayer
+            ? <span className="hero-next-prayer-value"><strong>{nextPrayer.name}</strong> in {timeUntilPrayer(nextPrayer.time, now)} <span className="hero-next-prayer-time">· {fmtTime(nextPrayer.time)}</span></span>
+            : <span className="subtle">Set a location to calculate prayer times.</span>}
         </div>
         {previewEnabled && <div className="preview-badge" data-testid="status-preview-active">
           <span className="light-pill-dot" style={{ background: asHex(heroColor) }} />
