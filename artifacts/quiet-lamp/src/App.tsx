@@ -663,7 +663,7 @@ function Home() {
   return <Layout>
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start' }}>
       <div>
-        <div className="eyebrow">A little light, in good time</div>
+        <div className="eyebrow">LIGHT UPON LIGHT</div>
         <h1 className="page-title">Your day, gently held.</h1>
         <p className="subtle" style={{ marginTop: 8 }}>
           {new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}
