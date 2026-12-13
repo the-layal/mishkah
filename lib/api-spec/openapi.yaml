@@ -33,6 +33,8 @@ paths:
       operationId: getLampSettings
       tags: [lamp]
       summary: Get the companion settings
+      parameters:
+        - $ref: "#/components/parameters/LampId"
       responses:
         "200":
           description: Current settings
@@ -44,6 +46,8 @@ paths:
       operationId: saveLampSettings
       tags: [lamp]
       summary: Save the companion settings
+      parameters:
+        - $ref: "#/components/parameters/LampId"
       requestBody:
         required: true
         content:
@@ -63,6 +67,7 @@ paths:
       tags: [lamp]
       summary: List completed reminders
       parameters:
+        - $ref: "#/components/parameters/LampId"
         - name: limit
           in: query
           required: false
@@ -84,6 +89,8 @@ paths:
       operationId: createLampHistoryEntry
       tags: [lamp]
       summary: Complete a reminder
+      parameters:
+        - $ref: "#/components/parameters/LampId"
       requestBody:
         required: true
         content:
@@ -97,17 +104,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LampHistoryEntry"
-  /lamp/history/{id}:
     delete:
       operationId: undoLampHistoryEntry
       tags: [lamp]
       summary: Undo a completion
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
+        - $ref: "#/components/parameters/LampId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LampHistoryUndoInput"
       responses:
         "204":
           description: Completion removed
@@ -118,6 +126,8 @@ paths:
       operationId: getDeviceState
       tags: [device]
       summary: Get compact ESP32 state
+      parameters:
+        - $ref: "#/components/parameters/LampId"
       responses:
         "200":
           description: Current lamp state
@@ -130,6 +140,8 @@ paths:
       operationId: completeDeviceReminder
       tags: [device]
       summary: Complete active reminder from the ESP32
+      parameters:
+        - $ref: "#/components/parameters/LampId"
       requestBody:
         required: true
         content:
@@ -146,6 +158,18 @@ paths:
         "409":
           description: No matching active reminder
 components:
+  parameters:
+    LampId:
+      name: lamp
+      in: query
+      required: false
+      description: Lamp identifier; defaults to lamp_01 for quick testing.
+      schema:
+        type: string
+        default: lamp_01
+        minLength: 1
+        maxLength: 64
+        pattern: "^[A-Za-z0-9_-]+$"
   schemas:
     HealthStatus:
       type: object
@@ -252,6 +276,11 @@ components:
         source: { type: string, enum: [Lamp Touch, NFC Keychain, App] }
         completedAt: { type: string, format: date-time }
       required: [item, category, source]
+    LampHistoryUndoInput:
+      type: object
+      properties:
+        id: { type: string, minLength: 1 }
+      required: [id]
     DeviceCompletionInput:
       type: object
       properties:

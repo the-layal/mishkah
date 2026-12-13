@@ -20,6 +20,18 @@ export const HealthCheckResponse = zod.object({
 /**
  * @summary Get the companion settings
  */
+export const getLampSettingsQueryLampDefault = `lamp_01`;
+export const getLampSettingsQueryLampMin = 1;
+export const getLampSettingsQueryLampMax = 64;
+
+
+export const getLampSettingsQueryLampRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const GetLampSettingsQueryParams = zod.object({
+  "lamp": zod.coerce.string().min(getLampSettingsQueryLampMin).max(getLampSettingsQueryLampMax).regex(getLampSettingsQueryLampRegExp).default(getLampSettingsQueryLampDefault).describe('Lamp identifier; defaults to lamp_01 for quick testing.')
+})
+
 export const getLampSettingsResponseDemoTopRMin = 0;
 export const getLampSettingsResponseDemoTopRMax = 255;
 
@@ -135,6 +147,18 @@ export const GetLampSettingsResponse = zod.object({
 /**
  * @summary Save the companion settings
  */
+export const saveLampSettingsQueryLampDefault = `lamp_01`;
+export const saveLampSettingsQueryLampMin = 1;
+export const saveLampSettingsQueryLampMax = 64;
+
+
+export const saveLampSettingsQueryLampRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const SaveLampSettingsQueryParams = zod.object({
+  "lamp": zod.coerce.string().min(saveLampSettingsQueryLampMin).max(saveLampSettingsQueryLampMax).regex(saveLampSettingsQueryLampRegExp).default(saveLampSettingsQueryLampDefault).describe('Lamp identifier; defaults to lamp_01 for quick testing.')
+})
+
 export const saveLampSettingsBodyDemoTopRMin = 0;
 export const saveLampSettingsBodyDemoTopRMax = 255;
 
@@ -359,6 +383,12 @@ export const SaveLampSettingsResponse = zod.object({
 /**
  * @summary List completed reminders
  */
+export const getLampHistoryQueryLampDefault = `lamp_01`;
+export const getLampHistoryQueryLampMin = 1;
+export const getLampHistoryQueryLampMax = 64;
+
+
+export const getLampHistoryQueryLampRegExp = new RegExp('^[A-Za-z0-9_-]+$');
 export const getLampHistoryQueryLimitDefault = 30;
 export const getLampHistoryQueryLimitMin = 1;
 export const getLampHistoryQueryLimitMax = 100;
@@ -366,6 +396,7 @@ export const getLampHistoryQueryLimitMax = 100;
 
 
 export const GetLampHistoryQueryParams = zod.object({
+  "lamp": zod.coerce.string().min(getLampHistoryQueryLampMin).max(getLampHistoryQueryLampMax).regex(getLampHistoryQueryLampRegExp).default(getLampHistoryQueryLampDefault).describe('Lamp identifier; defaults to lamp_01 for quick testing.'),
   "limit": zod.coerce.number().int().min(getLampHistoryQueryLimitMin).max(getLampHistoryQueryLimitMax).default(getLampHistoryQueryLimitDefault)
 })
 
@@ -382,6 +413,18 @@ export const GetLampHistoryResponse = zod.array(GetLampHistoryResponseItem)
 /**
  * @summary Complete a reminder
  */
+export const createLampHistoryEntryQueryLampDefault = `lamp_01`;
+export const createLampHistoryEntryQueryLampMin = 1;
+export const createLampHistoryEntryQueryLampMax = 64;
+
+
+export const createLampHistoryEntryQueryLampRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const CreateLampHistoryEntryQueryParams = zod.object({
+  "lamp": zod.coerce.string().min(createLampHistoryEntryQueryLampMin).max(createLampHistoryEntryQueryLampMax).regex(createLampHistoryEntryQueryLampRegExp).default(createLampHistoryEntryQueryLampDefault).describe('Lamp identifier; defaults to lamp_01 for quick testing.')
+})
+
 export const createLampHistoryEntryBodyItemMin = 1;
 export const createLampHistoryEntryBodyItemMax = 80;
 
@@ -406,8 +449,24 @@ export const CreateLampHistoryEntryResponse = zod.object({
 /**
  * @summary Undo a completion
  */
-export const UndoLampHistoryEntryParams = zod.object({
-  "id": zod.coerce.string()
+export const undoLampHistoryEntryQueryLampDefault = `lamp_01`;
+export const undoLampHistoryEntryQueryLampMin = 1;
+export const undoLampHistoryEntryQueryLampMax = 64;
+
+
+export const undoLampHistoryEntryQueryLampRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const UndoLampHistoryEntryQueryParams = zod.object({
+  "lamp": zod.coerce.string().min(undoLampHistoryEntryQueryLampMin).max(undoLampHistoryEntryQueryLampMax).regex(undoLampHistoryEntryQueryLampRegExp).default(undoLampHistoryEntryQueryLampDefault).describe('Lamp identifier; defaults to lamp_01 for quick testing.')
+})
+
+export const undoLampHistoryEntryBodyIdMin = 1;
+
+
+
+export const UndoLampHistoryEntryBody = zod.object({
+  "id": zod.string().min(undoLampHistoryEntryBodyIdMin)
 })
 
 export const UndoLampHistoryEntryResponse = zod.void()
@@ -416,6 +475,18 @@ export const UndoLampHistoryEntryResponse = zod.void()
 /**
  * @summary Get compact ESP32 state
  */
+export const getDeviceStateQueryLampDefault = `lamp_01`;
+export const getDeviceStateQueryLampMin = 1;
+export const getDeviceStateQueryLampMax = 64;
+
+
+export const getDeviceStateQueryLampRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const GetDeviceStateQueryParams = zod.object({
+  "lamp": zod.coerce.string().min(getDeviceStateQueryLampMin).max(getDeviceStateQueryLampMax).regex(getDeviceStateQueryLampRegExp).default(getDeviceStateQueryLampDefault).describe('Lamp identifier; defaults to lamp_01 for quick testing.')
+})
+
 export const getDeviceStateResponseR1Min = 0;
 export const getDeviceStateResponseR1Max = 255;
 
@@ -540,6 +611,18 @@ export const GetDeviceStateResponse = zod.object({
 /**
  * @summary Complete active reminder from the ESP32
  */
+export const completeDeviceReminderQueryLampDefault = `lamp_01`;
+export const completeDeviceReminderQueryLampMin = 1;
+export const completeDeviceReminderQueryLampMax = 64;
+
+
+export const completeDeviceReminderQueryLampRegExp = new RegExp('^[A-Za-z0-9_-]+$');
+
+
+export const CompleteDeviceReminderQueryParams = zod.object({
+  "lamp": zod.coerce.string().min(completeDeviceReminderQueryLampMin).max(completeDeviceReminderQueryLampMax).regex(completeDeviceReminderQueryLampRegExp).default(completeDeviceReminderQueryLampDefault).describe('Lamp identifier; defaults to lamp_01 for quick testing.')
+})
+
 export const CompleteDeviceReminderBody = zod.object({
   "ring": zod.union([zod.literal(1),zod.literal(2)]),
   "synced": zod.boolean()

@@ -1,22 +1,29 @@
 import { randomUUID } from "node:crypto";
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request, type Response } from "express";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { db, lampHistoryTable, lampSettingsTable } from "@workspace/db";
 import {
   CompleteDeviceReminderBody,
+  CompleteDeviceReminderQueryParams,
   CreateLampHistoryEntryBody,
+  CreateLampHistoryEntryQueryParams,
   CreateLampHistoryEntryResponse,
   GetDeviceStateResponse,
   GetLampHistoryQueryParams,
   GetLampHistoryResponse,
   GetLampSettingsResponse,
   SaveLampSettingsBody,
+  SaveLampSettingsQueryParams,
   SaveLampSettingsResponse,
-  UndoLampHistoryEntryParams,
+  GetLampSettingsQueryParams,
+  GetDeviceStateQueryParams,
+  UndoLampHistoryEntryQueryParams,
+  UndoLampHistoryEntryBody,
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
-const settingsId = "default";
+const defaultLampId = "lamp_01";
+const lampIdPattern = /^[A-Za-z0-9_-]{1,64}$/;
 const defaultSettings = {
   city: null,
   latitude: null,
@@ -76,23 +83,41 @@ type Timings = Record<string, string>;
 type CachedTimings = { expiresAt: number; timings: Timings; timezone: string };
 const timingsCache = new Map<string, CachedTimings>();
 
-async function readSettings(): Promise<Settings> {
+function resolveLampId(req: Request, res: Response): string | null {
+  const raw = req.query.lamp;
+  const lampId = raw === undefined ? defaultLampId : raw;
+  if (typeof lampId !== "string" || !lampIdPattern.test(lampId)) {
+    res.status(400).json({ error: "Lamp ID must contain 1–64 letters, numbers, underscores, or hyphens." });
+    return null;
+  }
+  return lampId;
+}
+
+async function readSettings(lampId: string): Promise<Settings> {
   const [row] = await db
     .select()
     .from(lampSettingsTable)
-    .where(eq(lampSettingsTable.id, settingsId))
+    .where(eq(lampSettingsTable.id, lampId))
     .limit(1);
-  if (!row) {
+  let selectedRow = row;
+  if (!selectedRow && lampId === defaultLampId) {
+    [selectedRow] = await db
+      .select()
+      .from(lampSettingsTable)
+      .where(eq(lampSettingsTable.id, "default"))
+      .limit(1);
+  }
+  if (!selectedRow) {
     return GetLampSettingsResponse.parse({
-      id: settingsId,
+      id: lampId,
       ...defaultSettings,
       updatedAt: new Date(),
     });
   }
   return GetLampSettingsResponse.parse({
-    ...row.settings,
-    id: settingsId,
-    updatedAt: row.updatedAt,
+    ...selectedRow.settings,
+    id: lampId,
+    updatedAt: selectedRow.updatedAt,
   });
 }
 
@@ -298,11 +323,25 @@ function makeDeviceState(
   };
 }
 
-router.get("/lamp/settings", async (_req, res): Promise<void> => {
-  res.json(GetLampSettingsResponse.parse(await readSettings()));
+router.get("/lamp/settings", async (req, res): Promise<void> => {
+  const lampId = resolveLampId(req, res);
+  if (!lampId) return;
+  const parsed = GetLampSettingsQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  res.json(GetLampSettingsResponse.parse(await readSettings(lampId)));
 });
 
 router.put("/lamp/settings", async (req, res): Promise<void> => {
+  const lampId = resolveLampId(req, res);
+  if (!lampId) return;
+  const query = SaveLampSettingsQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
   const parsed = SaveLampSettingsBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -310,13 +349,13 @@ router.put("/lamp/settings", async (req, res): Promise<void> => {
   }
   const now = new Date();
   const settings = {
-    id: settingsId,
+    id: lampId,
     ...parsed.data,
     updatedAt: now,
   };
   await db
     .insert(lampSettingsTable)
-    .values({ id: settingsId, settings: parsed.data, updatedAt: now })
+    .values({ id: lampId, settings: parsed.data, updatedAt: now })
     .onConflictDoUpdate({
       target: lampSettingsTable.id,
       set: { settings: parsed.data, updatedAt: now },
@@ -333,12 +372,20 @@ router.get("/lamp/history", async (req, res): Promise<void> => {
   const rows = await db
     .select()
     .from(lampHistoryTable)
+    .where(eq(lampHistoryTable.lampId, parsed.data.lamp ?? defaultLampId))
     .orderBy(desc(lampHistoryTable.completedAt))
     .limit(parsed.data.limit ?? 30);
   res.json(GetLampHistoryResponse.parse(rows));
 });
 
 router.post("/lamp/history", async (req, res): Promise<void> => {
+  const lampId = resolveLampId(req, res);
+  if (!lampId) return;
+  const query = CreateLampHistoryEntryQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
   const parsed = CreateLampHistoryEntryBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -348,6 +395,7 @@ router.post("/lamp/history", async (req, res): Promise<void> => {
     .insert(lampHistoryTable)
     .values({
       id: randomUUID(),
+      lampId,
       ...parsed.data,
       completedAt: parsed.data.completedAt ?? new Date(),
     })
@@ -355,15 +403,25 @@ router.post("/lamp/history", async (req, res): Promise<void> => {
   res.status(201).json(CreateLampHistoryEntryResponse.parse(entry));
 });
 
-router.delete("/lamp/history/:id", async (req, res): Promise<void> => {
-  const parsed = UndoLampHistoryEntryParams.safeParse(req.params);
+router.delete("/lamp/history", async (req, res): Promise<void> => {
+  const lampId = resolveLampId(req, res);
+  if (!lampId) return;
+  const query = UndoLampHistoryEntryQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
+  const parsed = UndoLampHistoryEntryBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
   const [removed] = await db
     .delete(lampHistoryTable)
-    .where(eq(lampHistoryTable.id, parsed.data.id))
+    .where(and(
+      eq(lampHistoryTable.id, parsed.data.id),
+      eq(lampHistoryTable.lampId, lampId),
+    ))
     .returning();
   if (!removed) {
     res.status(404).json({ error: "Completion not found." });
@@ -373,7 +431,14 @@ router.delete("/lamp/history/:id", async (req, res): Promise<void> => {
 });
 
 router.get("/device/state", async (req, res): Promise<void> => {
-  const settings = await readSettings();
+  const lampId = resolveLampId(req, res);
+  if (!lampId) return;
+  const query = GetDeviceStateQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
+  const settings = await readSettings(lampId);
   let windows: ActiveWindow[] = [];
   let minute = 0;
   let timezone = settings.timezone ?? "UTC";
@@ -393,7 +458,10 @@ router.get("/device/state", async (req, res): Promise<void> => {
   const recentHistory = await db
     .select()
     .from(lampHistoryTable)
-    .where(gte(lampHistoryTable.completedAt, new Date(Date.now() - 24 * 60 * 60 * 1000)));
+    .where(and(
+      gte(lampHistoryTable.completedAt, new Date(Date.now() - 24 * 60 * 60 * 1000)),
+      eq(lampHistoryTable.lampId, lampId),
+    ));
   const completedItems = new Set(
     recentHistory
       .filter((entry) => localDateKey(entry.completedAt, timezone) === today)
@@ -407,7 +475,7 @@ router.get("/device/state", async (req, res): Promise<void> => {
     await db
       .insert(lampSettingsTable)
       .values({
-        id: settingsId,
+        id: lampId,
         settings: { ...next, id: undefined, updatedAt: undefined },
         updatedAt: new Date(),
       })
@@ -423,12 +491,19 @@ router.get("/device/state", async (req, res): Promise<void> => {
 });
 
 router.post("/device/complete", async (req, res): Promise<void> => {
+  const lampId = resolveLampId(req, res);
+  if (!lampId) return;
+  const query = CompleteDeviceReminderQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
   const parsed = CompleteDeviceReminderBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const settings = await readSettings();
+  const settings = await readSettings(lampId);
   let active;
   try {
     active = await activeWindows(settings);
@@ -453,6 +528,7 @@ router.post("/device/complete", async (req, res): Promise<void> => {
       and(
         eq(lampHistoryTable.item, candidate.item),
         gte(lampHistoryTable.completedAt, dayStart),
+        eq(lampHistoryTable.lampId, lampId),
       ),
     )
     .limit(1);
@@ -464,6 +540,7 @@ router.post("/device/complete", async (req, res): Promise<void> => {
     .insert(lampHistoryTable)
     .values({
       id: randomUUID(),
+      lampId,
       item: candidate.item,
       category: candidate.category,
       source: "Lamp Touch",

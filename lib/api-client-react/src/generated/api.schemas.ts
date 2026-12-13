@@ -236,6 +236,11 @@ export interface LampHistoryInput {
   completedAt?: string;
 }
 
+export interface LampHistoryUndoInput {
+  /** @minLength 1 */
+  id: string;
+}
+
 export type DeviceCompletionInputRing = typeof DeviceCompletionInputRing[keyof typeof DeviceCompletionInputRing];
 
 
@@ -450,11 +455,83 @@ export interface DeviceState {
   nl4b: number;
 }
 
+/**
+ * Lamp identifier; defaults to lamp_01 for quick testing.
+ */
+export type LampIdParameter = string;
+
+export type GetLampSettingsParams = {
+  /**
+   * Lamp identifier; defaults to lamp_01 for quick testing.
+   * @minLength 1
+   * @maxLength 64
+   * @pattern ^[A-Za-z0-9_-]+$
+   */
+  lamp?: LampIdParameter;
+};
+
+export type SaveLampSettingsParams = {
+  /**
+   * Lamp identifier; defaults to lamp_01 for quick testing.
+   * @minLength 1
+   * @maxLength 64
+   * @pattern ^[A-Za-z0-9_-]+$
+   */
+  lamp?: LampIdParameter;
+};
+
 export type GetLampHistoryParams = {
+  /**
+   * Lamp identifier; defaults to lamp_01 for quick testing.
+   * @minLength 1
+   * @maxLength 64
+   * @pattern ^[A-Za-z0-9_-]+$
+   */
+  lamp?: LampIdParameter;
   /**
    * @minimum 1
    * @maximum 100
    */
   limit?: number;
+};
+
+export type CreateLampHistoryEntryParams = {
+  /**
+   * Lamp identifier; defaults to lamp_01 for quick testing.
+   * @minLength 1
+   * @maxLength 64
+   * @pattern ^[A-Za-z0-9_-]+$
+   */
+  lamp?: LampIdParameter;
+};
+
+export type UndoLampHistoryEntryParams = {
+  /**
+   * Lamp identifier; defaults to lamp_01 for quick testing.
+   * @minLength 1
+   * @maxLength 64
+   * @pattern ^[A-Za-z0-9_-]+$
+   */
+  lamp?: LampIdParameter;
+};
+
+export type GetDeviceStateParams = {
+  /**
+   * Lamp identifier; defaults to lamp_01 for quick testing.
+   * @minLength 1
+   * @maxLength 64
+   * @pattern ^[A-Za-z0-9_-]+$
+   */
+  lamp?: LampIdParameter;
+};
+
+export type CompleteDeviceReminderParams = {
+  /**
+   * Lamp identifier; defaults to lamp_01 for quick testing.
+   * @minLength 1
+   * @maxLength 64
+   * @pattern ^[A-Za-z0-9_-]+$
+   */
+  lamp?: LampIdParameter;
 };
 

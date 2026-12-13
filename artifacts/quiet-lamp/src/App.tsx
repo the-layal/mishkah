@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -22,6 +22,10 @@ import type { AthkarWindow, DeviceState, LampHistoryEntry, LampSettings, LampSet
 import { ArrowLeft, Check, ChevronRight, Clock3, LocateFixed, RotateCcw, Settings2 } from 'lucide-react';
 
 const queryClient = new QueryClient();
+const lampStorageKey = 'quiet-lamp-device-id';
+const lampIdPattern = /^[A-Za-z0-9_-]{1,64}$/;
+type LampScope = { lampId: string | null; connectLamp: (lampId: string) => void };
+const LampScopeContext = createContext<LampScope | null>(null);
 const prayerNames = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const anchorNames = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const methodNames: Record<number, string> = { 0: 'Shia Ithna-Ansari', 1: 'Karachi', 2: 'ISNA', 3: 'Muslim World League', 4: 'Umm Al-Qura', 5: 'Egyptian', 7: 'Institute of Geophysics, Tehran', 8: 'Gulf Region', 9: 'Kuwait', 10: 'Qatar', 11: 'Singapore', 12: 'France', 13: 'Turkey', 14: 'Russia', 15: 'Moonsighting Committee' };
@@ -38,6 +42,22 @@ const defaults: LampSettingsInput = {
 
 type ScheduleItem = { name: string; time: Date; timezone?: string };
 type Schedule = { items: ScheduleItem[]; error: string | null };
+
+function useLampScope() {
+  const scope = useContext(LampScopeContext);
+  if (!scope) throw new Error('Lamp scope is unavailable.');
+  return scope;
+}
+
+function initialLampId() {
+  const queryLamp = new URLSearchParams(window.location.search).get('lamp');
+  if (queryLamp && lampIdPattern.test(queryLamp)) {
+    window.localStorage.setItem(lampStorageKey, queryLamp);
+    return queryLamp;
+  }
+  const savedLamp = window.localStorage.getItem(lampStorageKey);
+  return savedLamp && lampIdPattern.test(savedLamp) ? savedLamp : null;
+}
 
 function wallTimeToDate(value: string, timezone: string, reference = new Date()) {
   const match = value.match(/(\d{1,2}):(\d{2})/);
@@ -173,12 +193,13 @@ function eventKey(item: string, day = new Date()) {
 
 function Header() {
   const [path] = useLocation();
+  const { lampId } = useLampScope();
   return <header className="topbar">
     <Link href="/" className="brand" aria-label="Quiet Lamp home"><span className="brand-mark" />Quiet Lamp</Link>
-    <nav className="navlinks" aria-label="Main navigation">
+    {lampId && <nav className="navlinks" aria-label="Main navigation">
       <Link href="/" className={`navlink ${path === '/' || path === '/tap' ? 'active' : ''}`} data-testid="link-home">Companion</Link>
       <Link href="/settings" className={`navlink ${path === '/settings' ? 'active' : ''}`} data-testid="link-settings">Settings</Link>
-    </nav>
+    </nav>}
   </header>;
 }
 
@@ -208,9 +229,11 @@ function useToastMessage() {
 
 function Home() {
   const client = useQueryClient();
-  const settingsQuery = useGetLampSettings({ query: { queryKey: getGetLampSettingsQueryKey(), retry: 1 } });
-  const historyQuery = useGetLampHistory({ limit: 100 }, { query: { queryKey: getGetLampHistoryQueryKey({ limit: 100 }), retry: 1, refetchInterval: 15000 } });
-  const deviceQuery = useGetDeviceState({ query: { queryKey: getGetDeviceStateQueryKey(), retry: 1, refetchInterval: 15000 } });
+  const { lampId } = useLampScope();
+  const selectedLamp = lampId ?? 'lamp_01';
+  const settingsQuery = useGetLampSettings({ lamp: selectedLamp }, { query: { queryKey: getGetLampSettingsQueryKey({ lamp: selectedLamp }), retry: 1 } });
+  const historyQuery = useGetLampHistory({ lamp: selectedLamp, limit: 100 }, { query: { queryKey: getGetLampHistoryQueryKey({ lamp: selectedLamp, limit: 100 }), retry: 1, refetchInterval: 15000 } });
+  const deviceQuery = useGetDeviceState({ lamp: selectedLamp }, { query: { queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }), retry: 1, refetchInterval: 15000 } });
   const health = useHealthCheck({ query: { queryKey: getHealthCheckQueryKey(), retry: 1, refetchInterval: 30000 } });
   const schedule = usePrayerSchedule(settingsQuery.data);
   const createEntry = useCreateLampHistoryEntry();
@@ -272,11 +295,11 @@ function Home() {
   }, [data?.countdownEnabled, countdownLabel, countdownTarget?.getTime()]);
 
   const invalidate = () => {
-    client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ limit: 100 }) });
-    client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey() });
+    client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ lamp: selectedLamp, limit: 100 }) });
+    client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }) });
   };
   const completeItem = (item: string, category: 'prayer' | 'athkar') => {
-    createEntry.mutate({ data: { item, category, source: 'App', completedAt: new Date().toISOString() } }, {
+    createEntry.mutate({ data: { item, category, source: 'App', completedAt: new Date().toISOString() }, params: { lamp: selectedLamp } }, {
       onSuccess: () => { invalidate(); showToast(`${item} marked complete`); },
       onError: () => showToast('Could not save this completion. Try again.'),
     });
@@ -349,7 +372,7 @@ function Home() {
 
     <footer style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 20, flexWrap: 'wrap' }}>
       <div className="subtle" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 6 }}><LocateFixed size={13} />{data.city || 'Location not set'} <span>·</span>{methodNames[data.calculationMethod] ?? 'Calculation method'}</div>
-      {data.historyEnabled && <HistoryStrip entries={historyQuery.data ?? []} />}
+       {data.historyEnabled && <HistoryStrip entries={historyQuery.data ?? []} lampId={selectedLamp} />}
     </footer>
     {historyQuery.isError && data.historyEnabled && <p className="subtle">Completion history is unavailable right now.</p>}
     {createEntry.isError && <ErrorNotice message="We couldn't save that completion." retry={() => primaryActive && completeItem(primaryActive.item, primaryActive.category)} />}
@@ -357,13 +380,13 @@ function Home() {
   </Layout>;
 }
 
-function HistoryStrip({ entries }: { entries: LampHistoryEntry[] }) {
+function HistoryStrip({ entries, lampId }: { entries: LampHistoryEntry[]; lampId: string }) {
   const client = useQueryClient();
   const undoMutation = useUndoLampHistoryEntry();
   const latest = [...entries].sort((a, b) => +new Date(b.completedAt) - +new Date(a.completedAt))[0];
   if (!latest) return <span className="subtle" style={{ fontSize: 11 }}>No completions yet</span>;
   return <span className="subtle" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 8 }}>Last: {latest.item} · {fmtTime(new Date(latest.completedAt))}
-    <button className="btn btn-quiet btn-small" aria-label="Undo latest completion" onClick={() => undoMutation.mutate({ id: latest.id }, { onSuccess: () => { client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ limit: 100 }) }); } })} data-testid="button-undo-latest"><RotateCcw size={13} />Undo</button>
+     <button className="btn btn-quiet btn-small" aria-label="Undo latest completion" onClick={() => undoMutation.mutate({ data: { id: latest.id }, params: { lamp: lampId } }, { onSuccess: () => { client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ lamp: lampId, limit: 100 }) }); } })} data-testid="button-undo-latest"><RotateCcw size={13} />Undo</button>
   </span>;
 }
 
@@ -403,9 +426,12 @@ function WindowFields({ name, value, onChange }: { name: string; value: AthkarWi
 
 function Settings() {
   const client = useQueryClient();
-  const settingsQuery = useGetLampSettings({ query: { queryKey: getGetLampSettingsQueryKey(), retry: 1 } });
-  const deviceQuery = useGetDeviceState({ query: { queryKey: getGetDeviceStateQueryKey(), retry: 1 } });
-  const historyQuery = useGetLampHistory({ limit: 100 }, { query: { queryKey: getGetLampHistoryQueryKey({ limit: 100 }), retry: 1, refetchInterval: 30000 } });
+  const { lampId, connectLamp } = useLampScope();
+  const selectedLamp = lampId ?? 'lamp_01';
+  const [nextLampId, setNextLampId] = useState(selectedLamp);
+  const settingsQuery = useGetLampSettings({ lamp: selectedLamp }, { query: { queryKey: getGetLampSettingsQueryKey({ lamp: selectedLamp }), retry: 1 } });
+  const deviceQuery = useGetDeviceState({ lamp: selectedLamp }, { query: { queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }), retry: 1 } });
+  const historyQuery = useGetLampHistory({ lamp: selectedLamp, limit: 100 }, { query: { queryKey: getGetLampHistoryQueryKey({ lamp: selectedLamp, limit: 100 }), retry: 1, refetchInterval: 30000 } });
   const save = useSaveLampSettings();
   const undoEntry = useUndoLampHistoryEntry();
   const [draft, setDraft] = useState<LampSettingsInput>(defaults);
@@ -415,6 +441,7 @@ function Settings() {
   const [message, setMessage] = useState('');
   const lastSyncedDemo = useRef('');
   const stored = settingsQuery.data;
+  useEffect(() => setNextLampId(selectedLamp), [selectedLamp]);
   useEffect(() => { if (stored) setDraft({ city: stored.city, latitude: stored.latitude, longitude: stored.longitude, timezone: stored.timezone, calculationMethod: stored.calculationMethod, warningMinutes: stored.warningMinutes, historyEnabled: stored.historyEnabled, countdownEnabled: stored.countdownEnabled, demoMode: stored.demoMode, demoTop: stored.demoTop, demoBottom: stored.demoBottom, previewRing: stored.previewRing, colors: stored.colors, morningWindow: stored.morningWindow, eveningWindow: stored.eveningWindow, normalPresets: stored.normalPresets }); }, [stored]);
   useEffect(() => {
     if (deviceQuery.data?.spin1 || deviceQuery.data?.spin2) {
@@ -439,8 +466,8 @@ function Settings() {
     if (!navigator.geolocation) { setMessage('Location is not available in this browser.'); return; }
     navigator.geolocation.getCurrentPosition((pos) => setDraft((prev) => ({ ...prev, latitude: pos.coords.latitude, longitude: pos.coords.longitude, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, city: 'Current location' })), () => setMessage('Location permission was not granted.'), { enableHighAccuracy: false, timeout: 10000 });
   };
-  const saveSettings = () => save.mutate({ data: draft }, {
-    onSuccess: (result: LampSettings) => { client.setQueryData(getGetLampSettingsQueryKey(), result); client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey() }); setMessage('Settings saved'); },
+  const saveSettings = () => save.mutate({ data: draft, params: { lamp: selectedLamp } }, {
+    onSuccess: (result: LampSettings) => { client.setQueryData(getGetLampSettingsQueryKey({ lamp: selectedLamp }), result); client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }) }); setMessage('Settings saved'); },
     onError: () => setMessage('Settings could not be saved. Please try again.'),
   });
   const demoSignature = JSON.stringify([draft.demoMode, draft.demoTop, draft.demoBottom, draft.previewRing]);
@@ -449,17 +476,17 @@ function Settings() {
     if (!stored || demoSignature === storedDemoSignature || demoSignature === lastSyncedDemo.current) return;
     const timer = window.setTimeout(() => {
       lastSyncedDemo.current = demoSignature;
-      save.mutate({ data: draft }, {
+      save.mutate({ data: draft, params: { lamp: selectedLamp } }, {
         onSuccess: (result: LampSettings) => {
-          client.setQueryData(getGetLampSettingsQueryKey(), result);
-          client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey() });
+          client.setQueryData(getGetLampSettingsQueryKey({ lamp: selectedLamp }), result);
+          client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }) });
           setMessage('Demo light synced');
         },
         onError: () => setMessage('Demo light could not sync. Use Save settings to retry.'),
       });
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [stored, draft, demoSignature, storedDemoSignature]);
+  }, [stored, draft, demoSignature, storedDemoSignature, selectedLamp]);
   const setPresetName = (index: number, name: string) => setDraft((prev) => ({ ...prev, normalPresets: prev.normalPresets.map((preset, i) => i === index ? { ...preset, name } : preset) }));
   const onDemoColor = (index: number, color: RgbColor) => setDraft((prev) => ({ ...prev, [index === 0 ? 'demoTop' : 'demoBottom']: color }));
   const addPreset = () => setDraft((prev) => {
@@ -503,10 +530,10 @@ function Settings() {
     }
     setField('countdownEnabled', checked);
   };
-  const undoHistory = (entry: LampHistoryEntry) => undoEntry.mutate({ id: entry.id }, {
+  const undoHistory = (entry: LampHistoryEntry) => undoEntry.mutate({ data: { id: entry.id }, params: { lamp: selectedLamp } }, {
     onSuccess: () => {
-      client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ limit: 100 }) });
-      client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey() });
+      client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ lamp: selectedLamp, limit: 100 }) });
+      client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }) });
       setMessage(`${entry.item} completion undone`);
     },
     onError: () => setMessage('Could not undo this completion.'),
@@ -519,10 +546,23 @@ function Settings() {
   if (settingsQuery.isError || !stored) return <Layout narrow><div className="eyebrow">Settings</div><h1 className="page-title">Make it yours.</h1><ErrorNotice message="Settings couldn't be loaded." retry={() => settingsQuery.refetch()} /></Layout>;
   const device = deviceQuery.data;
   return <Layout narrow>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}><div><div className="eyebrow">Quiet Lamp</div><h1 className="page-title">Settings</h1><p className="subtle" style={{ marginTop: 7 }}>A few small choices for your companion.</p></div><Link href="/" className="btn btn-small" data-testid="link-back-home"><ArrowLeft size={14} />Done</Link></div>
+       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}><div><div className="eyebrow">Quiet Lamp · {selectedLamp}</div><h1 className="page-title">Settings</h1><p className="subtle" style={{ marginTop: 7 }}>A few small choices for your companion.</p></div><Link href="/" className="btn btn-small" data-testid="link-back-home"><ArrowLeft size={14} />Done</Link></div>
+
+     <div className="section-head"><div><div className="eyebrow">00 · Device</div><div className="label" style={{ marginTop: 4 }}>Switch lamp</div></div></div>
+     <section className="panel" style={{ padding: 18 }}>
+       <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
+         <label className="subtle" style={{ fontSize: 11, flex: 1 }}>Lamp ID<input className="input" value={nextLampId} onChange={(event) => setNextLampId(event.target.value)} maxLength={64} autoCapitalize="none" autoCorrect="off" spellCheck={false} data-testid="input-switch-lamp-id" /></label>
+         <button className="btn btn-small" onClick={() => {
+           const next = nextLampId.trim();
+           if (!lampIdPattern.test(next)) { setMessage('Use 1–64 letters, numbers, underscores, or hyphens.'); return; }
+           connectLamp(next);
+           setMessage(`Switched to ${next}`);
+         }} disabled={nextLampId.trim() === selectedLamp} data-testid="button-switch-lamp">Switch</button>
+       </div>
+     </section>
 
     <div className="section-head"><div><div className="eyebrow">01 · Time & place</div><div className="label" style={{ marginTop: 4 }}>Prayer schedule</div></div></div>
-    <section className="panel" style={{ padding: 18 }}>
+     <section className="panel" style={{ padding: 18 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}><label className="subtle" style={{ fontSize: 11, flex: 1 }}>Find a city<input className="input" placeholder="Search city" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void searchPlaces(); } }} data-testid="input-city-search" /></label><button className="btn btn-small" onClick={() => void searchPlaces()} disabled={placeLoading} data-testid="button-search-city">{placeLoading ? 'Searching' : 'Search'}</button></div>
       {places.length > 0 && <div style={{ marginTop: 8, border: '1px solid hsl(var(--border))', borderRadius: 10, overflow: 'hidden' }}>{places.map((p, i) => <button key={`${p.name}-${i}`} className="btn btn-quiet" style={{ width: '100%', justifyContent: 'flex-start', borderRadius: 0, border: 0, borderBottom: '1px solid hsl(var(--border))' }} onClick={() => selectPlace(p)} data-testid={`button-place-${i}`}>{p.name}{p.country ? `, ${p.country}` : ''}</button>)}</div>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 13, gap: 12 }}><div><div className="label">{draft.city || 'Location not set'}</div><div className="subtle" style={{ fontSize: 10, marginTop: 3 }}>{draft.latitude != null && draft.longitude != null ? `${draft.latitude.toFixed(3)}, ${draft.longitude.toFixed(3)}` : 'Use city search or device location'}</div></div><button className="btn btn-small" onClick={locate} data-testid="button-use-location"><LocateFixed size={14} />Use location</button></div>
@@ -578,7 +618,7 @@ function Settings() {
     <div className="section-head"><div><div className="eyebrow">07 · Tap to complete</div><div className="label" style={{ marginTop: 4 }}>NFC setup URL</div></div></div>
     <section className="panel" style={{ padding: 18 }}>
       <div className="subtle" style={{ fontSize: 11, marginBottom: 8 }}>Write this address to an NFC tag or keychain.</div>
-      <div style={{ display: 'flex', gap: 8 }}><input readOnly className="input mono" value={`${window.location.origin}/tap`} aria-label="NFC setup URL" data-testid="input-nfc-url" /><button className="btn btn-small" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/tap`); setMessage('NFC URL copied'); }} data-testid="button-copy-nfc">Copy</button></div>
+       <div style={{ display: 'flex', gap: 8 }}><input readOnly className="input mono" value={`${window.location.origin}/tap?lamp=${encodeURIComponent(selectedLamp)}`} aria-label="NFC setup URL" data-testid="input-nfc-url" /><button className="btn btn-small" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/tap?lamp=${encodeURIComponent(selectedLamp)}`); setMessage('NFC URL copied'); }} data-testid="button-copy-nfc">Copy</button></div>
       <Link href="/tap" className="subtle" style={{ display: 'inline-block', fontSize: 11, marginTop: 10 }} data-testid="link-open-tap">Open fast completion page <ChevronRight size={12} style={{ verticalAlign: 'middle' }} /></Link>
     </section>
     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20, gap: 8 }}>
@@ -595,11 +635,12 @@ function ToggleRow({ title, detail, checked, onChange, testId }: { title: string
 
 function Tap() {
   const client = useQueryClient();
-  const [params] = useLocation();
+  const { lampId } = useLampScope();
+  const selectedLamp = lampId ?? 'lamp_01';
   const queryString = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
   const requestedItem = queryString.get('item');
-  const settingsQuery = useGetLampSettings({ query: { queryKey: getGetLampSettingsQueryKey(), retry: 1 } });
-  const historyQuery = useGetLampHistory({ limit: 100 }, { query: { queryKey: getGetLampHistoryQueryKey({ limit: 100 }), retry: 1 } });
+  const settingsQuery = useGetLampSettings({ lamp: selectedLamp }, { query: { queryKey: getGetLampSettingsQueryKey({ lamp: selectedLamp }), retry: 1 } });
+  const historyQuery = useGetLampHistory({ lamp: selectedLamp, limit: 100 }, { query: { queryKey: getGetLampHistoryQueryKey({ lamp: selectedLamp, limit: 100 }), retry: 1 } });
   const schedule = usePrayerSchedule(settingsQuery.data);
   const createEntry = useCreateLampHistoryEntry();
   const undoMutation = useUndoLampHistoryEntry();
@@ -621,8 +662,8 @@ function Tap() {
   }, [data, schedule.items, now]);
   const choices = activeItems.filter((entry) => !historyQuery.data?.some((done) => done.item === entry.item && new Date(done.completedAt).toDateString() === now.toDateString()));
   const chosen = requestedItem === 'prayer' ? choices.find((x) => x.category === 'prayer') : requestedItem === 'athkar' ? choices.find((x) => x.category === 'athkar') : choices[0];
-  const record = (entry: { item: string; category: 'prayer' | 'athkar' }) => createEntry.mutate({ data: { item: entry.item, category: entry.category, source: 'NFC Keychain', completedAt: new Date().toISOString() } }, {
-    onSuccess: (saved) => { setLastEntry(saved); setNotice(`Logged! ${saved.item} completed at ${fmtTime(new Date(saved.completedAt))}`); client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ limit: 100 }) }); client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey() }); },
+  const record = (entry: { item: string; category: 'prayer' | 'athkar' }) => createEntry.mutate({ data: { item: entry.item, category: entry.category, source: 'NFC Keychain', completedAt: new Date().toISOString() }, params: { lamp: selectedLamp } }, {
+    onSuccess: (saved) => { setLastEntry(saved); setNotice(`Logged! ${saved.item} completed at ${fmtTime(new Date(saved.completedAt))}`); client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ lamp: selectedLamp, limit: 100 }) }); client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }) }); },
     onError: () => { autoSubmitted.current = false; setNotice('Could not save. Check your connection and try again.'); },
   });
   useEffect(() => {
@@ -632,11 +673,11 @@ function Tap() {
   }, [chosen?.item, chosen?.category, settingsQuery.isLoading, historyQuery.isLoading, lastEntry, createEntry.isPending]);
   const switchTo = (option: { item: string; category: 'prayer' | 'athkar' }) => {
     if (!lastEntry) return record(option);
-    undoMutation.mutate({ id: lastEntry.id }, {
+    undoMutation.mutate({ data: { id: lastEntry.id }, params: { lamp: selectedLamp } }, {
       onSuccess: () => {
         setLastEntry(null);
         autoSubmitted.current = true;
-        client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ limit: 100 }) });
+        client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ lamp: selectedLamp, limit: 100 }) });
         record(option);
       },
       onError: () => setNotice('Could not switch this completion.'),
@@ -644,9 +685,8 @@ function Tap() {
   };
   const undo = () => {
     if (!lastEntry) return;
-    undoMutation.mutate({ id: lastEntry.id }, { onSuccess: () => { setLastEntry(null); setNotice('Completion undone'); client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ limit: 100 }) }); }, onError: () => setNotice('Could not undo this completion.') });
+    undoMutation.mutate({ data: { id: lastEntry.id }, params: { lamp: selectedLamp } }, { onSuccess: () => { setLastEntry(null); setNotice('Completion undone'); client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ lamp: selectedLamp, limit: 100 }) }); }, onError: () => setNotice('Could not undo this completion.') });
   };
-  void params;
   if (settingsQuery.isLoading) return <LoadingPage />;
   return <Layout narrow>
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Link href="/" className="btn btn-small btn-quiet" aria-label="Back to companion" data-testid="link-tap-back"><ArrowLeft size={15} /></Link><span className="eyebrow">Quick completion</span></div>
@@ -677,11 +717,55 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
 }
 
+function ConnectLamp() {
+  const { connectLamp } = useLampScope();
+  const [value, setValue] = useState('lamp_01');
+  const [error, setError] = useState('');
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const lampId = value.trim();
+    if (!lampIdPattern.test(lampId)) {
+      setError('Use 1–64 letters, numbers, underscores, or hyphens.');
+      return;
+    }
+    connectLamp(lampId);
+  };
+  return <Layout narrow>
+    <div className="eyebrow">Quiet Lamp Companion</div>
+    <h1 className="page-title" style={{ marginTop: 8 }}>Connect Your Lamp</h1>
+    <p className="subtle" style={{ marginTop: 8 }}>Enter the Lamp ID to open its companion.</p>
+    <form className="panel" style={{ padding: 18, marginTop: 22 }} onSubmit={submit}>
+      <label className="subtle" style={{ display: 'block', fontSize: 11 }}>Lamp ID
+        <input className="input" value={value} onChange={(event) => { setValue(event.target.value); setError(''); }} maxLength={64} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus data-testid="input-connect-lamp-id" />
+      </label>
+      {error && <p className="subtle" role="alert" style={{ color: 'hsl(var(--destructive))', margin: '8px 0 0' }}>{error}</p>}
+      <button className="btn btn-primary" type="submit" style={{ width: '100%', marginTop: 14 }} data-testid="button-connect-lamp">Connect lamp <ChevronRight size={14} /></button>
+    </form>
+    <button className="btn btn-quiet btn-small" onClick={() => connectLamp('lamp_01')} style={{ marginTop: 10 }} data-testid="button-quick-connect">Use lamp_01 for quick testing</button>
+  </Layout>;
+}
+
+function LampGate() {
+  const { lampId } = useLampScope();
+  return lampId ? <Router /> : <ConnectLamp />;
+}
+
 function App() {
+  const [lampId, setLampId] = useState<string | null>(initialLampId);
+  const connectLamp = useCallback((nextLampId: string) => {
+    if (!lampIdPattern.test(nextLampId)) return;
+    window.localStorage.setItem(lampStorageKey, nextLampId);
+    const url = new URL(window.location.href);
+    url.searchParams.set('lamp', nextLampId);
+    window.history.replaceState(null, '', url);
+    queryClient.clear();
+    setLampId(nextLampId);
+  }, []);
+  const lampScope = useMemo(() => ({ lampId, connectLamp }), [lampId, connectLamp]);
   useEffect(() => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined);
   }, []);
-  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><Router /></WouterRouter><Toaster /></TooltipProvider></QueryClientProvider>;
+  return <LampScopeContext.Provider value={lampScope}><QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><LampGate /></WouterRouter><Toaster /></TooltipProvider></QueryClientProvider></LampScopeContext.Provider>;
 }
 
 export default App;

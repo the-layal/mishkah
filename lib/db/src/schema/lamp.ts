@@ -1,7 +1,7 @@
 import { pgTable, text, timestamp, jsonb } from "drizzle-orm/pg-core";
 
 export const lampSettingsTable = pgTable("lamp_settings", {
-  id: text("id").primaryKey().default("default"),
+  id: text("id").primaryKey().default("lamp_01"),
   settings: jsonb("settings").notNull().$type<Record<string, unknown>>(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
@@ -11,6 +11,7 @@ export const lampSettingsTable = pgTable("lamp_settings", {
 
 export const lampHistoryTable = pgTable("lamp_history", {
   id: text("id").primaryKey(),
+  lampId: text("lamp_id").notNull().default("lamp_01"),
   item: text("item").notNull(),
   category: text("category").notNull(),
   source: text("source").notNull(),

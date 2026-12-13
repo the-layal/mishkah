@@ -25,14 +25,21 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CompleteDeviceReminderParams,
+  CreateLampHistoryEntryParams,
   DeviceCompletionInput,
   DeviceState,
+  GetDeviceStateParams,
   GetLampHistoryParams,
+  GetLampSettingsParams,
   HealthStatus,
   LampHistoryEntry,
   LampHistoryInput,
+  LampHistoryUndoInput,
   LampSettings,
-  LampSettingsInput
+  LampSettingsInput,
+  SaveLampSettingsParams,
+  UndoLampHistoryEntryParams
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -196,20 +203,27 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
-export const getGetLampSettingsUrl = () => {
+export const getGetLampSettingsUrl = (params?: GetLampSettingsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/lamp/settings`
+  return stringifiedParams.length > 0 ? `/api/lamp/settings?${stringifiedParams}` : `/api/lamp/settings`
 }
 
 /**
  * @summary Get the companion settings
  */
-export const getLampSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<LampSettings> => {
+export const getLampSettings = async (params?: GetLampSettingsParams, options?: Parameters<typeof customFetch>[1]): Promise<LampSettings> => {
 
-  return customFetch<LampSettings>(getGetLampSettingsUrl(),
+  return customFetch<LampSettings>(getGetLampSettingsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -222,23 +236,23 @@ export const getLampSettings = async ( options?: Parameters<typeof customFetch>[
 
 
 
-export const getGetLampSettingsQueryKey = () => {
+export const getGetLampSettingsQueryKey = (params?: GetLampSettingsParams,) => {
     return [
-    `/api/lamp/settings`
+    `/api/lamp/settings`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetLampSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getLampSettings>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLampSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetLampSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getLampSettings>>, TError = ErrorType<unknown>>(params?: GetLampSettingsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLampSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetLampSettingsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetLampSettingsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLampSettings>>> = ({ signal }) => getLampSettings({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLampSettings>>> = ({ signal }) => getLampSettings(params, { signal, ...requestOptions });
 
 
 
@@ -253,7 +267,7 @@ export type GetLampSettingsQueryError = ErrorType<unknown>
 
 /** @summary Get the companion settings */
 export function useGetLampSettings<TData = Awaited<ReturnType<typeof getLampSettings>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLampSettings>>, TError, TData>> & Pick<
+ params: undefined |  GetLampSettingsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLampSettings>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getLampSettings>>,
           TError,
@@ -264,7 +278,7 @@ export function useGetLampSettings<TData = Awaited<ReturnType<typeof getLampSett
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary Get the companion settings */
 export function useGetLampSettings<TData = Awaited<ReturnType<typeof getLampSettings>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLampSettings>>, TError, TData>> & Pick<
+ params?: GetLampSettingsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLampSettings>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getLampSettings>>,
           TError,
@@ -275,16 +289,16 @@ export function useGetLampSettings<TData = Awaited<ReturnType<typeof getLampSett
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary Get the companion settings */
 export function useGetLampSettings<TData = Awaited<ReturnType<typeof getLampSettings>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLampSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: GetLampSettingsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLampSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary Get the companion settings */
 export function useGetLampSettings<TData = Awaited<ReturnType<typeof getLampSettings>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLampSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: GetLampSettingsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLampSettings>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetLampSettingsQueryOptions(options)
+  const queryOptions = getGetLampSettingsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -297,20 +311,28 @@ export function useGetLampSettings<TData = Awaited<ReturnType<typeof getLampSett
 
 
 
-export const getSaveLampSettingsUrl = () => {
+export const getSaveLampSettingsUrl = (params?: SaveLampSettingsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/lamp/settings`
+  return stringifiedParams.length > 0 ? `/api/lamp/settings?${stringifiedParams}` : `/api/lamp/settings`
 }
 
 /**
  * @summary Save the companion settings
  */
-export const saveLampSettings = async (lampSettingsInput: LampSettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<LampSettings> => {
+export const saveLampSettings = async (lampSettingsInput: LampSettingsInput,
+    params?: SaveLampSettingsParams, options?: Parameters<typeof customFetch>[1]): Promise<LampSettings> => {
 
-  return customFetch<LampSettings>(getSaveLampSettingsUrl(),
+  return customFetch<LampSettings>(getSaveLampSettingsUrl(params),
   {
     ...options,
     method: 'PUT',
@@ -340,9 +362,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveLampSettings>>, SaveLampSettingsMutationVariables> = (props) => {
-          const {data} = props ?? {};
+          const {data,params} = props ?? {};
 
-          return  saveLampSettings(data,requestOptions)
+          return  saveLampSettings(data,params,requestOptions)
         }
 
 
@@ -355,7 +377,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SaveLampSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof saveLampSettings>>>
     export type SaveLampSettingsMutationBody = BodyType<LampSettingsInput>
     export type SaveLampSettingsMutationError = ErrorType<unknown>
-    export type SaveLampSettingsMutationVariables = {data: BodyType<LampSettingsInput>}
+    export type SaveLampSettingsMutationVariables = {data: BodyType<LampSettingsInput>;params?: SaveLampSettingsParams}
 
     /** @summary Save the companion settings */
 export const useSaveLampSettings = <TError = ErrorType<unknown>,
@@ -477,20 +499,28 @@ export function useGetLampHistory<TData = Awaited<ReturnType<typeof getLampHisto
 
 
 
-export const getCreateLampHistoryEntryUrl = () => {
+export const getCreateLampHistoryEntryUrl = (params?: CreateLampHistoryEntryParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/lamp/history`
+  return stringifiedParams.length > 0 ? `/api/lamp/history?${stringifiedParams}` : `/api/lamp/history`
 }
 
 /**
  * @summary Complete a reminder
  */
-export const createLampHistoryEntry = async (lampHistoryInput: LampHistoryInput, options?: Parameters<typeof customFetch>[1]): Promise<LampHistoryEntry> => {
+export const createLampHistoryEntry = async (lampHistoryInput: LampHistoryInput,
+    params?: CreateLampHistoryEntryParams, options?: Parameters<typeof customFetch>[1]): Promise<LampHistoryEntry> => {
 
-  return customFetch<LampHistoryEntry>(getCreateLampHistoryEntryUrl(),
+  return customFetch<LampHistoryEntry>(getCreateLampHistoryEntryUrl(params),
   {
     ...options,
     method: 'POST',
@@ -520,9 +550,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof createLampHistoryEntry>>, CreateLampHistoryEntryMutationVariables> = (props) => {
-          const {data} = props ?? {};
+          const {data,params} = props ?? {};
 
-          return  createLampHistoryEntry(data,requestOptions)
+          return  createLampHistoryEntry(data,params,requestOptions)
         }
 
 
@@ -535,7 +565,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateLampHistoryEntryMutationResult = NonNullable<Awaited<ReturnType<typeof createLampHistoryEntry>>>
     export type CreateLampHistoryEntryMutationBody = BodyType<LampHistoryInput>
     export type CreateLampHistoryEntryMutationError = ErrorType<unknown>
-    export type CreateLampHistoryEntryMutationVariables = {data: BodyType<LampHistoryInput>}
+    export type CreateLampHistoryEntryMutationVariables = {data: BodyType<LampHistoryInput>;params?: CreateLampHistoryEntryParams}
 
     /** @summary Complete a reminder */
 export const useCreateLampHistoryEntry = <TError = ErrorType<unknown>,
@@ -549,25 +579,33 @@ export const useCreateLampHistoryEntry = <TError = ErrorType<unknown>,
       return useMutation(getCreateLampHistoryEntryMutationOptions(options), queryClient);
     }
 
-export const getUndoLampHistoryEntryUrl = (id: string,) => {
+export const getUndoLampHistoryEntryUrl = (params?: UndoLampHistoryEntryParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/lamp/history/${id}`
+  return stringifiedParams.length > 0 ? `/api/lamp/history?${stringifiedParams}` : `/api/lamp/history`
 }
 
 /**
  * @summary Undo a completion
  */
-export const undoLampHistoryEntry = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+export const undoLampHistoryEntry = async (lampHistoryUndoInput: LampHistoryUndoInput,
+    params?: UndoLampHistoryEntryParams, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<void>(getUndoLampHistoryEntryUrl(id),
+  return customFetch<void>(getUndoLampHistoryEntryUrl(params),
   {
     ...options,
-    method: 'DELETE'
-
-
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(lampHistoryUndoInput)
   }
 );}
 
@@ -592,9 +630,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoLampHistoryEntry>>, UndoLampHistoryEntryMutationVariables> = (props) => {
-          const {id} = props ?? {};
+          const {data,params} = props ?? {};
 
-          return  undoLampHistoryEntry(id,requestOptions)
+          return  undoLampHistoryEntry(data,params,requestOptions)
         }
 
 
@@ -605,9 +643,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type UndoLampHistoryEntryMutationResult = NonNullable<Awaited<ReturnType<typeof undoLampHistoryEntry>>>
-
+    export type UndoLampHistoryEntryMutationBody = BodyType<LampHistoryUndoInput>
     export type UndoLampHistoryEntryMutationError = ErrorType<void>
-    export type UndoLampHistoryEntryMutationVariables = {id: string}
+    export type UndoLampHistoryEntryMutationVariables = {data: BodyType<LampHistoryUndoInput>;params?: UndoLampHistoryEntryParams}
 
     /** @summary Undo a completion */
 export const useUndoLampHistoryEntry = <TError = ErrorType<void>,
@@ -621,20 +659,27 @@ export const useUndoLampHistoryEntry = <TError = ErrorType<void>,
       return useMutation(getUndoLampHistoryEntryMutationOptions(options), queryClient);
     }
 
-export const getGetDeviceStateUrl = () => {
+export const getGetDeviceStateUrl = (params?: GetDeviceStateParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/device/state`
+  return stringifiedParams.length > 0 ? `/api/device/state?${stringifiedParams}` : `/api/device/state`
 }
 
 /**
  * @summary Get compact ESP32 state
  */
-export const getDeviceState = async ( options?: Parameters<typeof customFetch>[1]): Promise<DeviceState> => {
+export const getDeviceState = async (params?: GetDeviceStateParams, options?: Parameters<typeof customFetch>[1]): Promise<DeviceState> => {
 
-  return customFetch<DeviceState>(getGetDeviceStateUrl(),
+  return customFetch<DeviceState>(getGetDeviceStateUrl(params),
   {
     ...options,
     method: 'GET'
@@ -647,23 +692,23 @@ export const getDeviceState = async ( options?: Parameters<typeof customFetch>[1
 
 
 
-export const getGetDeviceStateQueryKey = () => {
+export const getGetDeviceStateQueryKey = (params?: GetDeviceStateParams,) => {
     return [
-    `/api/device/state`
+    `/api/device/state`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetDeviceStateQueryOptions = <TData = Awaited<ReturnType<typeof getDeviceState>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceState>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetDeviceStateQueryOptions = <TData = Awaited<ReturnType<typeof getDeviceState>>, TError = ErrorType<unknown>>(params?: GetDeviceStateParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceState>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetDeviceStateQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetDeviceStateQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDeviceState>>> = ({ signal }) => getDeviceState({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDeviceState>>> = ({ signal }) => getDeviceState(params, { signal, ...requestOptions });
 
 
 
@@ -678,7 +723,7 @@ export type GetDeviceStateQueryError = ErrorType<unknown>
 
 /** @summary Get compact ESP32 state */
 export function useGetDeviceState<TData = Awaited<ReturnType<typeof getDeviceState>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceState>>, TError, TData>> & Pick<
+ params: undefined |  GetDeviceStateParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceState>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDeviceState>>,
           TError,
@@ -689,7 +734,7 @@ export function useGetDeviceState<TData = Awaited<ReturnType<typeof getDeviceSta
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary Get compact ESP32 state */
 export function useGetDeviceState<TData = Awaited<ReturnType<typeof getDeviceState>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceState>>, TError, TData>> & Pick<
+ params?: GetDeviceStateParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceState>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDeviceState>>,
           TError,
@@ -700,16 +745,16 @@ export function useGetDeviceState<TData = Awaited<ReturnType<typeof getDeviceSta
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary Get compact ESP32 state */
 export function useGetDeviceState<TData = Awaited<ReturnType<typeof getDeviceState>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceState>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: GetDeviceStateParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceState>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary Get compact ESP32 state */
 export function useGetDeviceState<TData = Awaited<ReturnType<typeof getDeviceState>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceState>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ params?: GetDeviceStateParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeviceState>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetDeviceStateQueryOptions(options)
+  const queryOptions = getGetDeviceStateQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -722,20 +767,28 @@ export function useGetDeviceState<TData = Awaited<ReturnType<typeof getDeviceSta
 
 
 
-export const getCompleteDeviceReminderUrl = () => {
+export const getCompleteDeviceReminderUrl = (params?: CompleteDeviceReminderParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/device/complete`
+  return stringifiedParams.length > 0 ? `/api/device/complete?${stringifiedParams}` : `/api/device/complete`
 }
 
 /**
  * @summary Complete active reminder from the ESP32
  */
-export const completeDeviceReminder = async (deviceCompletionInput: DeviceCompletionInput, options?: Parameters<typeof customFetch>[1]): Promise<LampHistoryEntry> => {
+export const completeDeviceReminder = async (deviceCompletionInput: DeviceCompletionInput,
+    params?: CompleteDeviceReminderParams, options?: Parameters<typeof customFetch>[1]): Promise<LampHistoryEntry> => {
 
-  return customFetch<LampHistoryEntry>(getCompleteDeviceReminderUrl(),
+  return customFetch<LampHistoryEntry>(getCompleteDeviceReminderUrl(params),
   {
     ...options,
     method: 'POST',
@@ -765,9 +818,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeDeviceReminder>>, CompleteDeviceReminderMutationVariables> = (props) => {
-          const {data} = props ?? {};
+          const {data,params} = props ?? {};
 
-          return  completeDeviceReminder(data,requestOptions)
+          return  completeDeviceReminder(data,params,requestOptions)
         }
 
 
@@ -780,7 +833,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CompleteDeviceReminderMutationResult = NonNullable<Awaited<ReturnType<typeof completeDeviceReminder>>>
     export type CompleteDeviceReminderMutationBody = BodyType<DeviceCompletionInput>
     export type CompleteDeviceReminderMutationError = ErrorType<void>
-    export type CompleteDeviceReminderMutationVariables = {data: BodyType<DeviceCompletionInput>}
+    export type CompleteDeviceReminderMutationVariables = {data: BodyType<DeviceCompletionInput>;params?: CompleteDeviceReminderParams}
 
     /** @summary Complete active reminder from the ESP32 */
 export const useCompleteDeviceReminder = <TError = ErrorType<void>,

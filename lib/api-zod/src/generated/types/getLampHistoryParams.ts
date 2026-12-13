@@ -5,8 +5,16 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { LampIdParameter } from './lampIdParameter';
 
 export type GetLampHistoryParams = {
+  /**
+   * Lamp identifier; defaults to lamp_01 for quick testing.
+   * @minLength 1
+   * @maxLength 64
+   * @pattern ^[A-Za-z0-9_-]+$
+   */
+  lamp?: LampIdParameter;
   /**
    * @minimum 1
    * @maximum 100
