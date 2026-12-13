@@ -424,8 +424,8 @@ function WindowFields({ name, value, onChange }: { name: string; value: AthkarWi
   </div>;
 }
 
-function SettingsSection({ id, number, title, children, action }: { id: string; number: string; title: string; children: ReactNode; action?: ReactNode }) {
-  const [open, setOpen] = useState(false);
+function SettingsSection({ id, number, title, children, action, defaultOpen = false }: { id: string; number: string; title: string; children: ReactNode; action?: ReactNode; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   const contentId = `settings-content-${id}`;
   return <section className="settings-section">
     <div className="section-head settings-section-head">
@@ -577,7 +577,7 @@ function Settings() {
        </section>
        </SettingsSection>
 
-     <SettingsSection id="prayer-schedule" number="01 · Time & place" title="Prayer schedule">
+     <SettingsSection id="prayer-schedule" number="01 · Time & place" title="Prayer schedule" defaultOpen>
      <section className="panel" style={{ padding: 18 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}><label className="subtle" style={{ fontSize: 11, flex: 1 }}>Find a city<input className="input" placeholder="Search city" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void searchPlaces(); } }} data-testid="input-city-search" /></label><button className="btn btn-small" onClick={() => void searchPlaces()} disabled={placeLoading} data-testid="button-search-city">{placeLoading ? 'Searching' : 'Search'}</button></div>
       {places.length > 0 && <div style={{ marginTop: 8, border: '1px solid hsl(var(--border))', borderRadius: 10, overflow: 'hidden' }}>{places.map((p, i) => <button key={`${p.name}-${i}`} className="btn btn-quiet" style={{ width: '100%', justifyContent: 'flex-start', borderRadius: 0, border: 0, borderBottom: '1px solid hsl(var(--border))' }} onClick={() => selectPlace(p)} data-testid={`button-place-${i}`}>{p.name}{p.country ? `, ${p.country}` : ''}</button>)}</div>}
