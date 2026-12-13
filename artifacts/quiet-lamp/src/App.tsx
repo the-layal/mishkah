@@ -324,25 +324,122 @@ function useToastMessage() {
   return { showToast, node };
 }
 
-function WindowFields({ name, value, onChange }: { name: string; value: AthkarWindow; onChange: (next: AthkarWindow) => void }) {
+function OffsetKnob({ name, value, onChange, disabled, testId }: {
+  name: string;
+  value: number;
+  onChange: (next: number) => void;
+  disabled: boolean;
+  testId: string;
+}) {
+  const min = -720;
+  const max = 720;
+  const step = 5;
+  const angle = ((value - min) / (max - min)) * 270 + 135;
+  const updateFromPoint = (x: number, y: number, rect: DOMRect) => {
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    let pointerAngle = Math.atan2(y - centerY, x - centerX) * (180 / Math.PI);
+    if (pointerAngle < 0) pointerAngle += 360;
+    if (pointerAngle < 135) pointerAngle += 360;
+    const clampedAngle = Math.max(135, Math.min(405, pointerAngle));
+    const next = min + ((clampedAngle - 135) / 270) * (max - min);
+    onChange(Math.max(min, Math.min(max, Math.round(next / step) * step)));
+  };
+  const changeByKeyboard = (key: string) => {
+    if (key === 'ArrowRight' || key === 'ArrowUp') return Math.min(max, value + step);
+    if (key === 'ArrowLeft' || key === 'ArrowDown') return Math.max(min, value - step);
+    if (key === 'Home') return min;
+    if (key === 'End') return max;
+    return null;
+  };
+  const displayValue = `${value > 0 ? '+' : ''}${value} min`;
+
+  return <div className="offset-control">
+    <div className="offset-control-label">
+      <span>{name}</span>
+      <output>{displayValue}</output>
+    </div>
+    <div className="offset-control-dial-row">
+      <span className="offset-range-label">−12h</span>
+      <div
+        className={`offset-knob ${disabled ? 'is-disabled' : ''}`}
+        role="slider"
+        aria-label={name}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        aria-valuetext={displayValue}
+        aria-disabled={disabled}
+        tabIndex={disabled ? -1 : 0}
+        onPointerDown={(event) => {
+          if (disabled) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          updateFromPoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
+        }}
+        onPointerMove={(event) => {
+          if (disabled || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+          updateFromPoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
+        }}
+        onKeyDown={(event) => {
+          if (disabled) return;
+          const next = changeByKeyboard(event.key);
+          if (next !== null) {
+            event.preventDefault();
+            onChange(next);
+          }
+        }}
+        data-testid={testId}
+      >
+        <span className="offset-knob-indicator" style={{ transform: `rotate(${angle + 90}deg)` }} />
+        <span className="offset-knob-value">{value > 0 ? '+' : ''}{value}</span>
+      </div>
+      <span className="offset-range-label">+12h</span>
+    </div>
+  </div>;
+}
+
+function WindowFields({ name, value, onChange, disabled = false }: {
+  name: string;
+  value: AthkarWindow;
+  onChange: (next: AthkarWindow) => void;
+  disabled?: boolean;
+}) {
   const anchors = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
   const key = name.toLowerCase().replaceAll(' ', '-');
   return <div className="window-subcard">
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
       <div className="label">{name}</div>
-      <select className="select" style={{ width: 138, minHeight: 32, fontSize: 11 }} value={value.mode} onChange={(e) => onChange({ ...value, mode: e.target.value as AthkarWindow['mode'] })} aria-label={`${name} window mode`} data-testid={`select-${key}-mode`}>
-        <option value="anchors">Prayer anchors</option>
-        <option value="clock">Clock times</option>
-      </select>
+    </div>
+    <div className="window-mode-toggle" role="group" aria-label={`${name} time mode`}>
+      <button
+        type="button"
+        className={`window-mode-option ${value.mode === 'anchors' ? 'is-active' : ''}`}
+        aria-pressed={value.mode === 'anchors'}
+        disabled={disabled}
+        onClick={() => onChange({ ...value, mode: 'anchors' })}
+        data-testid={`button-${key}-mode-anchors`}
+      >Prayer anchors</button>
+      <button
+        type="button"
+        className={`window-mode-option ${value.mode === 'clock' ? 'is-active' : ''}`}
+        aria-pressed={value.mode === 'clock'}
+        disabled={disabled}
+        onClick={() => onChange({ ...value, mode: 'clock' })}
+        data-testid={`button-${key}-mode-clock`}
+      >Clock times</button>
     </div>
     {value.mode === 'clock' ? <div className="field-grid" style={{ marginTop: 12 }}>
-      <label className="subtle" style={{ fontSize: 11 }}>From<input className="input" type="time" value={value.startTime} onChange={(e) => onChange({ ...value, startTime: e.target.value })} data-testid={`input-${key}-start-time`} /></label>
-      <label className="subtle" style={{ fontSize: 11 }}>Until<input className="input" type="time" value={value.endTime} onChange={(e) => onChange({ ...value, endTime: e.target.value })} data-testid={`input-${key}-end-time`} /></label>
-    </div> : <div className="field-grid" style={{ marginTop: 12 }}>
-      <label className="subtle" style={{ fontSize: 11 }}>Starts after<select className="select" value={value.startAnchor} onChange={(e) => onChange({ ...value, startAnchor: e.target.value as AthkarWindow['startAnchor'] })} data-testid={`select-${key}-start-anchor`}>{anchors.map((a) => <option key={a}>{a}</option>)}</select></label>
-      <label className="subtle" style={{ fontSize: 11 }}>Start offset (min)<input className="input" type="number" min="-720" max="720" value={value.startOffset} onChange={(e) => onChange({ ...value, startOffset: Number(e.target.value) })} data-testid={`input-${key}-start-offset`} /></label>
-      <label className="subtle" style={{ fontSize: 11 }}>Ends after<select className="select" value={value.endAnchor} onChange={(e) => onChange({ ...value, endAnchor: e.target.value as AthkarWindow['endAnchor'] })} data-testid={`select-${key}-end-anchor`}>{anchors.map((a) => <option key={a}>{a}</option>)}</select></label>
-      <label className="subtle" style={{ fontSize: 11 }}>End offset (min)<input className="input" type="number" min="-720" max="720" value={value.endOffset} onChange={(e) => onChange({ ...value, endOffset: Number(e.target.value) })} data-testid={`input-${key}-end-offset`} /></label>
+      <label className="subtle" style={{ fontSize: 11 }}>From<input className="input" type="time" value={value.startTime} disabled={disabled} onChange={(e) => onChange({ ...value, startTime: e.target.value })} data-testid={`input-${key}-start-time`} /></label>
+      <label className="subtle" style={{ fontSize: 11 }}>Until<input className="input" type="time" value={value.endTime} disabled={disabled} onChange={(e) => onChange({ ...value, endTime: e.target.value })} data-testid={`input-${key}-end-time`} /></label>
+    </div> : <div className="anchor-window-grid">
+      <div className="anchor-offset-pair">
+        <label className="subtle" style={{ fontSize: 11 }}>Starts after<select className="select" value={value.startAnchor} disabled={disabled} onChange={(e) => onChange({ ...value, startAnchor: e.target.value as AthkarWindow['startAnchor'] })} data-testid={`select-${key}-start-anchor`}>{anchors.map((a) => <option key={a}>{a}</option>)}</select></label>
+        <OffsetKnob name="Start offset" value={value.startOffset} onChange={(startOffset) => onChange({ ...value, startOffset })} disabled={disabled} testId={`knob-${key}-start-offset`} />
+      </div>
+      <div className="anchor-offset-pair">
+        <label className="subtle" style={{ fontSize: 11 }}>Ends after<select className="select" value={value.endAnchor} disabled={disabled} onChange={(e) => onChange({ ...value, endAnchor: e.target.value as AthkarWindow['endAnchor'] })} data-testid={`select-${key}-end-anchor`}>{anchors.map((a) => <option key={a}>{a}</option>)}</select></label>
+        <OffsetKnob name="End offset" value={value.endOffset} onChange={(endOffset) => onChange({ ...value, endOffset })} disabled={disabled} testId={`knob-${key}-end-offset`} />
+      </div>
     </div>}
   </div>;
 }
@@ -388,6 +485,7 @@ function Home() {
   const [morningDraft, setMorningDraft] = useState<AthkarWindow | null>(null);
   const [eveningDraft, setEveningDraft] = useState<AthkarWindow | null>(null);
   const [windowsDirty, setWindowsDirty] = useState(false);
+  const lastWindowSaveAttempt = useRef<string | null>(null);
 
   // Switch lamp ID state
   const [nextLampId, setNextLampId] = useState(selectedLamp);
@@ -401,6 +499,7 @@ function Home() {
     setNextLampId(selectedLamp);
     setSelectedLight(null);
     setWindowsDirty(false);
+    lastWindowSaveAttempt.current = null;
   }, [selectedLamp]);
 
   const data = settingsQuery.data;
@@ -449,6 +548,27 @@ function Home() {
   const prayerItems = schedule.items;
   const prayerNotifsOn = data?.prayerNotificationsEnabled ?? true;
   const athkarNotifsOn = data?.athkarNotificationsEnabled ?? true;
+  const windowsDraftSignature = JSON.stringify([morningDraft, eveningDraft]);
+  const windowsSavedSignature = data ? JSON.stringify([data.morningWindow, data.eveningWindow]) : '';
+
+  useEffect(() => {
+    if (!data || !morningDraft || !eveningDraft || !windowsDirty) return;
+    if (windowsDraftSignature === windowsSavedSignature) {
+      lastWindowSaveAttempt.current = null;
+      setWindowsDirty(false);
+      return;
+    }
+    if (save.isPending || lastWindowSaveAttempt.current === windowsDraftSignature) return;
+    const timer = window.setTimeout(() => {
+      lastWindowSaveAttempt.current = windowsDraftSignature;
+      persistSettings({
+        ...toSettingsInput(data),
+        morningWindow: morningDraft,
+        eveningWindow: eveningDraft,
+      });
+    }, 550);
+    return () => window.clearTimeout(timer);
+  }, [data, morningDraft, eveningDraft, windowsDirty, windowsDraftSignature, windowsSavedSignature, save.isPending, persistSettings]);
 
   const nextPrayer = prayerItems.find((p) => prayerNames.includes(p.name) && p.time > now)
     ?? (() => {
@@ -676,16 +796,6 @@ function Home() {
       if (permission !== 'granted') showToast('On-screen countdown is on. System notifications remain off.');
     }
     persistSettings({ ...toSettingsInput(data), countdownEnabled: checked }, checked ? 'Countdown enabled' : 'Countdown paused');
-  };
-
-  const saveAthkarWindows = () => {
-    if (!morningDraft || !eveningDraft) return;
-    setWindowsDirty(false);
-    persistSettings({
-      ...toSettingsInput(data),
-      morningWindow: morningDraft,
-      eveningWindow: eveningDraft,
-    }, 'Athkar windows saved');
   };
 
   const lampOnline = health.data?.status === 'ok' || health.data?.status === 'healthy';
@@ -1140,19 +1250,19 @@ function Home() {
     {/* Row 3: Remaining settings in matching cards */}
     <div className="cards-grid" style={{ marginTop: 16 }}>
       {/* Athkar windows card */}
-      <section className="panel" style={{ padding: '20px 22px', opacity: athkarNotifsOn ? 1 : 0.65, transition: 'opacity .2s ease' }} data-testid="card-athkar-windows">
+      <section className="panel" style={{ padding: '20px 22px', opacity: athkarNotifsOn ? 1 : 0.48, transition: 'opacity .2s ease' }} aria-disabled={!athkarNotifsOn} data-testid="card-athkar-windows">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
           <div>
             <div className="eyebrow">Athkar {!athkarNotifsOn ? '· Off' : ''}</div>
             <div className="label" style={{ marginTop: 5 }}>Reminder windows</div>
           </div>
-          {windowsDirty && <button type="button" className="btn btn-primary btn-small" onClick={saveAthkarWindows} disabled={save.isPending} data-testid="button-save-windows">
-            {save.isPending ? 'Saving…' : 'Save windows'} <Check size={13} />
-          </button>}
+          <span className="subtle" style={{ fontSize: 10 }} role="status" aria-live="polite" data-testid="status-athkar-autosave">
+            {windowsDirty ? (save.isPending ? 'Saving…' : 'Saving shortly…') : 'Autosaves'}
+          </span>
         </div>
         <div style={{ display: 'grid', gap: 10 }}>
-          {morningDraft && <WindowFields name="Morning athkar" value={morningDraft} onChange={(next) => { setMorningDraft(next); setWindowsDirty(true); }} />}
-          {eveningDraft && <WindowFields name="Evening athkar" value={eveningDraft} onChange={(next) => { setEveningDraft(next); setWindowsDirty(true); }} />}
+          {morningDraft && <WindowFields name="Morning athkar" value={morningDraft} disabled={!athkarNotifsOn} onChange={(next) => { setMorningDraft(next); setWindowsDirty(true); }} />}
+          {eveningDraft && <WindowFields name="Evening athkar" value={eveningDraft} disabled={!athkarNotifsOn} onChange={(next) => { setEveningDraft(next); setWindowsDirty(true); }} />}
         </div>
       </section>
 
