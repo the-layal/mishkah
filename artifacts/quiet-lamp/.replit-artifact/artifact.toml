@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Quiet Lamp Companion"
+description = "A calm, mobile-first companion for an ambient prayer and athkar lamp, with prayer times, personal light settings, activity history, NFC completion, and ESP32 sync."
+version = "1.0.0"
+id = "artifacts/quiet-lamp"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23312
+
+[services.development]
+run = "pnpm --filter @workspace/quiet-lamp run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/quiet-lamp", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/quiet-lamp/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23312"
+BASE_PATH = "/"

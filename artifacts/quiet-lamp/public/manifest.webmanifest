@@ -1,0 +1,12 @@
+{
+  "name": "Quiet Lamp Companion",
+  "short_name": "Quiet Lamp",
+  "description": "A quiet companion for prayer times, athkar, and your desk lamp.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f3ec",
+  "theme_color": "#f6f3ec",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,20 @@
+import { pgTable, text, timestamp, jsonb } from "drizzle-orm/pg-core";
+
+export const lampSettingsTable = pgTable("lamp_settings", {
+  id: text("id").primaryKey().default("default"),
+  settings: jsonb("settings").notNull().$type<Record<string, unknown>>(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const lampHistoryTable = pgTable("lamp_history", {
+  id: text("id").primaryKey(),
+  item: text("item").notNull(),
+  category: text("category").notNull(),
+  source: text("source").notNull(),
+  completedAt: timestamp("completed_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

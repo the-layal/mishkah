@@ -1,0 +1,299 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: lamp
+    description: Lamp settings and activity
+  - name: device
+    description: ESP32 device sync
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /lamp/settings:
+    get:
+      operationId: getLampSettings
+      tags: [lamp]
+      summary: Get the companion settings
+      responses:
+        "200":
+          description: Current settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LampSettings"
+    put:
+      operationId: saveLampSettings
+      tags: [lamp]
+      summary: Save the companion settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LampSettingsInput"
+      responses:
+        "200":
+          description: Saved settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LampSettings"
+  /lamp/history:
+    get:
+      operationId: getLampHistory
+      tags: [lamp]
+      summary: List completed reminders
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+      responses:
+        "200":
+          description: Recent completed reminders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LampHistoryEntry"
+    post:
+      operationId: createLampHistoryEntry
+      tags: [lamp]
+      summary: Complete a reminder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LampHistoryInput"
+      responses:
+        "201":
+          description: Completion recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LampHistoryEntry"
+  /lamp/history/{id}:
+    delete:
+      operationId: undoLampHistoryEntry
+      tags: [lamp]
+      summary: Undo a completion
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Completion removed
+        "404":
+          description: Completion not found
+  /device/state:
+    get:
+      operationId: getDeviceState
+      tags: [device]
+      summary: Get compact ESP32 state
+      responses:
+        "200":
+          description: Current lamp state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceState"
+  /device/complete:
+    post:
+      operationId: completeDeviceReminder
+      tags: [device]
+      summary: Complete active reminder from the ESP32
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceCompletionInput"
+      responses:
+        "201":
+          description: Completion recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LampHistoryEntry"
+        "409":
+          description: No matching active reminder
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    RgbColor:
+      type: object
+      properties:
+        r: { type: integer, minimum: 0, maximum: 255 }
+        g: { type: integer, minimum: 0, maximum: 255 }
+        b: { type: integer, minimum: 0, maximum: 255 }
+      required: [r, g, b]
+    AthkarWindow:
+      type: object
+      properties:
+        mode: { type: string, enum: [anchors, clock] }
+        startAnchor: { type: string, enum: [Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha] }
+        startOffset: { type: integer, minimum: -720, maximum: 720 }
+        endAnchor: { type: string, enum: [Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha] }
+        endOffset: { type: integer, minimum: -720, maximum: 720 }
+        startTime: { type: string }
+        endTime: { type: string }
+      required: [mode, startAnchor, startOffset, endAnchor, endOffset, startTime, endTime]
+    NormalLampPreset:
+      allOf:
+        - $ref: "#/components/schemas/RgbColor"
+        - type: object
+          properties:
+            name: { type: string, minLength: 1, maxLength: 40 }
+          required: [name]
+    LampSettings:
+      type: object
+      properties:
+        id: { type: string }
+        city: { type: ["string", "null"] }
+        latitude: { type: ["number", "null"] }
+        longitude: { type: ["number", "null"] }
+        calculationMethod: { type: integer }
+        timezone: { type: ["string", "null"] }
+        warningMinutes: { type: integer, enum: [5, 10, 15, 30] }
+        historyEnabled: { type: boolean }
+        countdownEnabled: { type: boolean }
+        demoMode: { type: boolean }
+        demoTop: { $ref: "#/components/schemas/RgbColor" }
+        demoBottom: { $ref: "#/components/schemas/RgbColor" }
+        previewRing: { type: integer, enum: [0, 1, 2] }
+        colors:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/RgbColor"
+        morningWindow: { $ref: "#/components/schemas/AthkarWindow" }
+        eveningWindow: { $ref: "#/components/schemas/AthkarWindow" }
+        normalPresets:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items: { $ref: "#/components/schemas/NormalLampPreset" }
+        updatedAt: { type: string, format: date-time }
+      required: [id, calculationMethod, warningMinutes, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets, updatedAt]
+    LampSettingsInput:
+      type: object
+      properties:
+        city: { type: ["string", "null"] }
+        latitude: { type: ["number", "null"] }
+        longitude: { type: ["number", "null"] }
+        calculationMethod: { type: integer }
+        timezone: { type: ["string", "null"] }
+        warningMinutes: { type: integer, enum: [5, 10, 15, 30] }
+        historyEnabled: { type: boolean }
+        countdownEnabled: { type: boolean }
+        demoMode: { type: boolean }
+        demoTop: { $ref: "#/components/schemas/RgbColor" }
+        demoBottom: { $ref: "#/components/schemas/RgbColor" }
+        previewRing: { type: integer, enum: [0, 1, 2] }
+        colors:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/RgbColor"
+        morningWindow: { $ref: "#/components/schemas/AthkarWindow" }
+        eveningWindow: { $ref: "#/components/schemas/AthkarWindow" }
+        normalPresets:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items: { $ref: "#/components/schemas/NormalLampPreset" }
+      required: [calculationMethod, warningMinutes, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets]
+    LampHistoryEntry:
+      type: object
+      properties:
+        id: { type: string }
+        item: { type: string }
+        category: { type: string, enum: [prayer, athkar] }
+        source: { type: string, enum: [Lamp Touch, NFC Keychain, App] }
+        completedAt: { type: string, format: date-time }
+      required: [id, item, category, source, completedAt]
+    LampHistoryInput:
+      type: object
+      properties:
+        item: { type: string, minLength: 1, maxLength: 80 }
+        category: { type: string, enum: [prayer, athkar] }
+        source: { type: string, enum: [Lamp Touch, NFC Keychain, App] }
+        completedAt: { type: string, format: date-time }
+      required: [item, category, source]
+    DeviceCompletionInput:
+      type: object
+      properties:
+        ring: { type: integer, enum: [1, 2] }
+        synced: { type: boolean }
+      required: [ring, synced]
+    DeviceState:
+      type: object
+      properties:
+        sync: { type: integer, enum: [0, 1] }
+        a1: { type: integer, enum: [0, 1] }
+        r1: { type: integer, minimum: 0, maximum: 255 }
+        g1: { type: integer, minimum: 0, maximum: 255 }
+        b1: { type: integer, minimum: 0, maximum: 255 }
+        u1: { type: number, minimum: 0, maximum: 1 }
+        d1: { type: integer, enum: [0, 1] }
+        spin1: { type: integer, enum: [0, 1] }
+        a2: { type: integer, enum: [0, 1] }
+        r2: { type: integer, minimum: 0, maximum: 255 }
+        g2: { type: integer, minimum: 0, maximum: 255 }
+        b2: { type: integer, minimum: 0, maximum: 255 }
+        u2: { type: number, minimum: 0, maximum: 1 }
+        d2: { type: integer, enum: [0, 1] }
+        spin2: { type: integer, enum: [0, 1] }
+        dr: { type: integer, minimum: 0, maximum: 255 }
+        dg: { type: integer, minimum: 0, maximum: 255 }
+        db: { type: integer, minimum: 0, maximum: 255 }
+        nlc: { type: integer, minimum: 1, maximum: 5 }
+        nl0r: { type: integer, minimum: 0, maximum: 255 }
+        nl0g: { type: integer, minimum: 0, maximum: 255 }
+        nl0b: { type: integer, minimum: 0, maximum: 255 }
+        nl1r: { type: integer, minimum: 0, maximum: 255 }
+        nl1g: { type: integer, minimum: 0, maximum: 255 }
+        nl1b: { type: integer, minimum: 0, maximum: 255 }
+        nl2r: { type: integer, minimum: 0, maximum: 255 }
+        nl2g: { type: integer, minimum: 0, maximum: 255 }
+        nl2b: { type: integer, minimum: 0, maximum: 255 }
+        nl3r: { type: integer, minimum: 0, maximum: 255 }
+        nl3g: { type: integer, minimum: 0, maximum: 255 }
+        nl3b: { type: integer, minimum: 0, maximum: 255 }
+        nl4r: { type: integer, minimum: 0, maximum: 255 }
+        nl4g: { type: integer, minimum: 0, maximum: 255 }
+        nl4b: { type: integer, minimum: 0, maximum: 255 }
+      required: [sync, a1, r1, g1, b1, u1, d1, spin1, a2, r2, g2, b2, u2, d2, spin2, dr, dg, db, nlc, nl0r, nl0g, nl0b, nl1r, nl1g, nl1b, nl2r, nl2g, nl2b, nl3r, nl3g, nl3b, nl4r, nl4g, nl4b]
+
