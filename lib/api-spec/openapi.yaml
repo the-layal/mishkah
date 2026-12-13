@@ -224,6 +224,8 @@ components:
         asrMethod: { type: integer, enum: [0, 1] }
         timezone: { type: ["string", "null"] }
         warningMinutes: { type: integer, enum: [5, 10, 15, 30] }
+        prayerNotificationsEnabled: { type: boolean }
+        athkarNotificationsEnabled: { type: boolean }
         historyEnabled: { type: boolean }
         countdownEnabled: { type: boolean }
         demoMode: { type: boolean }
@@ -246,7 +248,7 @@ components:
           maxItems: 12
           items: { $ref: "#/components/schemas/SavedColorPalette" }
         updatedAt: { type: string, format: date-time }
-      required: [id, calculationMethod, asrMethod, warningMinutes, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets, savedPalettes, updatedAt]
+      required: [id, calculationMethod, asrMethod, warningMinutes, prayerNotificationsEnabled, athkarNotificationsEnabled, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets, savedPalettes, updatedAt]
     LampSettingsInput:
       type: object
       properties:
@@ -257,6 +259,8 @@ components:
         asrMethod: { type: integer, enum: [0, 1] }
         timezone: { type: ["string", "null"] }
         warningMinutes: { type: integer, enum: [5, 10, 15, 30] }
+        prayerNotificationsEnabled: { type: boolean }
+        athkarNotificationsEnabled: { type: boolean }
         historyEnabled: { type: boolean }
         countdownEnabled: { type: boolean }
         demoMode: { type: boolean }
@@ -278,7 +282,7 @@ components:
           type: array
           maxItems: 12
           items: { $ref: "#/components/schemas/SavedColorPalette" }
-      required: [calculationMethod, asrMethod, warningMinutes, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets, savedPalettes]
+      required: [calculationMethod, asrMethod, warningMinutes, prayerNotificationsEnabled, athkarNotificationsEnabled, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets, savedPalettes]
     LampHistoryEntry:
       type: object
       properties:

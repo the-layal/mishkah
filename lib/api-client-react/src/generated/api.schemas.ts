@@ -143,6 +143,8 @@ export interface LampSettings {
   /** @nullable */
   timezone?: string | null;
   warningMinutes: LampSettingsWarningMinutes;
+  prayerNotificationsEnabled: boolean;
+  athkarNotificationsEnabled: boolean;
   historyEnabled: boolean;
   countdownEnabled: boolean;
   demoMode: boolean;
@@ -203,6 +205,8 @@ export interface LampSettingsInput {
   /** @nullable */
   timezone?: string | null;
   warningMinutes: LampSettingsInputWarningMinutes;
+  prayerNotificationsEnabled: boolean;
+  athkarNotificationsEnabled: boolean;
   historyEnabled: boolean;
   countdownEnabled: boolean;
   demoMode: boolean;

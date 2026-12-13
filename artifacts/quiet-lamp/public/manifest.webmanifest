@@ -1,12 +1,12 @@
 {
-  "name": "Quiet Lamp Companion",
-  "short_name": "Quiet Lamp",
-  "description": "A quiet companion for prayer times, athkar, and your desk lamp.",
+  "name": "mishkah",
+  "short_name": "mishkah",
+  "description": "A quiet companion for prayer times, athkar, and your Mishkah lamp.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f6f3ec",
-  "theme_color": "#f6f3ec",
+  "background_color": "#f1e6da",
+  "theme_color": "#f1e6da",
   "icons": [
-    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/mishkah-mark.png", "sizes": "201x212", "type": "image/png", "purpose": "any maskable" }
   ]
 }

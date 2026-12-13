@@ -27,6 +27,8 @@ export interface LampSettings {
   /** @nullable */
   timezone?: string | null;
   warningMinutes: LampSettingsWarningMinutes;
+  prayerNotificationsEnabled: boolean;
+  athkarNotificationsEnabled: boolean;
   historyEnabled: boolean;
   countdownEnabled: boolean;
   demoMode: boolean;

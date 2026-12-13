@@ -18,8 +18,16 @@ import {
   getGetDeviceStateQueryKey,
   getHealthCheckQueryKey,
 } from '@workspace/api-client-react';
-import type { AthkarWindow, DeviceState, LampHistoryEntry, LampSettings, LampSettingsInput, RgbColor, SavedColorPalette } from '@workspace/api-client-react';
-import { ArrowLeft, Check, ChevronDown, ChevronRight, Clock3, LocateFixed, RotateCcw } from 'lucide-react';
+import type {
+  AthkarWindow,
+  DeviceState,
+  LampHistoryEntry,
+  LampSettings,
+  LampSettingsInput,
+  NormalLampPreset,
+  RgbColor,
+} from '@workspace/api-client-react';
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Clock3, LocateFixed, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 
 const queryClient = new QueryClient();
 const lampStorageKey = 'quiet-lamp-device-id';
@@ -28,21 +36,73 @@ type LampScope = { lampId: string | null; connectLamp: (lampId: string) => void 
 const LampScopeContext = createContext<LampScope | null>(null);
 const prayerNames = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const anchorNames = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
-const methodNames: Record<number, string> = { 0: 'Shia Ithna-Ansari', 1: 'Karachi', 2: 'ISNA', 3: 'Muslim World League', 4: 'Umm Al-Qura', 5: 'Egyptian', 7: 'Institute of Geophysics, Tehran', 8: 'Gulf Region', 9: 'Kuwait', 10: 'Qatar', 11: 'Singapore', 12: 'France', 13: 'Turkey', 14: 'Russia', 15: 'Moonsighting Committee' };
-const colorNames: Record<string, string> = { Fajr: 'Fajr', Dhuhr: 'Dhuhr', Asr: 'Asr', Maghrib: 'Maghrib', Isha: 'Isha', morningAthkar: 'Morning athkar', eveningAthkar: 'Evening athkar', done: 'Completed', alert: 'Warning alert' };
-const defaults: LampSettingsInput = {
-  city: 'London', latitude: 51.5072, longitude: -0.1276, timezone: 'Europe/London', calculationMethod: 3, asrMethod: 0,
-  warningMinutes: 10, historyEnabled: true, countdownEnabled: true, demoMode: false,
-  demoTop: { r: 115, g: 150, b: 138 }, demoBottom: { r: 200, g: 144, b: 112 }, previewRing: 1,
-  colors: { Fajr: { r: 95, g: 132, b: 151 }, Sunrise: { r: 135, g: 154, b: 126 }, Dhuhr: { r: 219, g: 181, b: 126 }, Asr: { r: 177, g: 133, b: 115 }, Maghrib: { r: 189, g: 122, b: 102 }, Isha: { r: 113, g: 113, b: 155 }, morningAthkar: { r: 126, g: 158, b: 142 }, eveningAthkar: { r: 133, g: 126, b: 160 }, done: { r: 105, g: 151, b: 126 }, alert: { r: 194, g: 123, b: 94 } },
-  morningWindow: { mode: 'anchors', startAnchor: 'Fajr', startOffset: 0, endAnchor: 'Sunrise', endOffset: 120, startTime: '05:00', endTime: '09:00' },
-  eveningWindow: { mode: 'anchors', startAnchor: 'Asr', startOffset: 0, endAnchor: 'Isha', endOffset: 0, startTime: '16:00', endTime: '21:00' },
-  normalPresets: [{ name: 'Soft', r: 219, g: 190, b: 145 }, { name: 'Warm', r: 255, g: 176, b: 105 }, { name: 'Daylight', r: 214, g: 223, b: 206 }, { name: 'Rest', r: 123, g: 159, b: 155 }, { name: 'Dim', r: 117, g: 111, b: 104 }],
-  savedPalettes: [],
+const methodNames: Record<number, string> = {
+  0: 'Shia Ithna-Ansari',
+  1: 'Karachi',
+  2: 'ISNA',
+  3: 'Muslim World League',
+  4: 'Umm Al-Qura',
+  5: 'Egyptian',
+  7: 'Institute of Geophysics, Tehran',
+  8: 'Gulf Region',
+  9: 'Kuwait',
+  10: 'Qatar',
+  11: 'Singapore',
+  12: 'France',
+  13: 'Turkey',
+  14: 'Russia',
+  15: 'Moonsighting Committee',
 };
+
+const calmingColors: Record<string, RgbColor> = {
+  Fajr: { r: 125, g: 174, b: 187 },
+  Dhuhr: { r: 244, g: 190, b: 127 },
+  Asr: { r: 229, g: 147, b: 109 },
+  Maghrib: { r: 156, g: 135, b: 188 },
+  Isha: { r: 107, g: 124, b: 173 },
+  morningAthkar: { r: 230, g: 191, b: 117 },
+  eveningAthkar: { r: 137, g: 149, b: 187 },
+  done: { r: 120, g: 255, b: 120 },
+  alert: { r: 194, g: 123, b: 94 },
+};
+
+const defaultPresets: NormalLampPreset[] = [
+  { name: 'Cool daylight', r: 210, g: 235, b: 255 },
+  { name: 'Neutral white', r: 255, g: 220, b: 165 },
+  { name: 'Cozy warm', r: 255, g: 165, b: 70 },
+];
 
 type ScheduleItem = { name: string; time: Date; timezone?: string };
 type Schedule = { items: ScheduleItem[]; error: string | null };
+
+type SelectedLight =
+  | { kind: 'color'; key: string; label: string; purpose: string }
+  | { kind: 'preset'; index: number };
+
+function toSettingsInput(stored: LampSettings): LampSettingsInput {
+  return {
+    city: stored.city,
+    latitude: stored.latitude,
+    longitude: stored.longitude,
+    timezone: stored.timezone,
+    calculationMethod: stored.calculationMethod,
+    asrMethod: stored.asrMethod,
+    warningMinutes: stored.warningMinutes,
+    prayerNotificationsEnabled: stored.prayerNotificationsEnabled ?? true,
+    athkarNotificationsEnabled: stored.athkarNotificationsEnabled ?? true,
+    historyEnabled: stored.historyEnabled,
+    countdownEnabled: stored.countdownEnabled,
+    demoMode: stored.demoMode,
+    demoTop: stored.demoTop,
+    demoBottom: stored.demoBottom,
+    previewRing: stored.previewRing,
+    colors: stored.colors,
+    morningWindow: stored.morningWindow,
+    eveningWindow: stored.eveningWindow,
+    normalPresets: stored.normalPresets,
+    savedPalettes: stored.savedPalettes ?? [],
+  };
+}
 
 function useLampScope() {
   const scope = useContext(LampScopeContext);
@@ -100,14 +160,23 @@ function usePrayerSchedule(settings?: LampSettings) {
   const asrMethod = settings?.asrMethod ?? 0;
   useEffect(() => {
     let cancelled = false;
-    if (lat == null || lon == null) return;
+    if (lat == null || lon == null) {
+      setSchedule({ items: [], error: '' });
+      return;
+    }
     setSchedule((prev) => ({ ...prev, error: '' }));
     const url = `https://api.aladhan.com/v1/timings?latitude=${lat}&longitude=${lon}&method=${method}&school=${asrMethod}`;
-    fetch(url).then((res) => {
-      if (!res.ok) throw new Error('Prayer times could not be reached.');
-      return res.json();
-    }).then((data) => { if (!cancelled) setSchedule({ items: parsePrayerTimes(data), error: '' }); })
-      .catch(() => { if (!cancelled) setSchedule((prev) => ({ ...prev, error: 'Prayer times are temporarily unavailable.' })); });
+    fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error('Prayer times could not be reached.');
+        return res.json();
+      })
+      .then((data) => {
+        if (!cancelled) setSchedule({ items: parsePrayerTimes(data), error: '' });
+      })
+      .catch(() => {
+        if (!cancelled) setSchedule((prev) => ({ ...prev, error: 'Prayer times are temporarily unavailable.' }));
+      });
     return () => { cancelled = true; };
   }, [lat, lon, method, asrMethod]);
   return schedule;
@@ -123,10 +192,6 @@ function countdownClock(date: Date, now: Date) {
 function asHex(color?: RgbColor) {
   if (!color) return '#78968a';
   return `#${[color.r, color.g, color.b].map((n) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0')).join('')}`;
-}
-function fromHex(value: string): RgbColor {
-  const hex = value.replace('#', '');
-  return { r: parseInt(hex.slice(0, 2), 16), g: parseInt(hex.slice(2, 4), 16), b: parseInt(hex.slice(4, 6), 16) };
 }
 function insideWindow(start: Date, end: Date, now = new Date()) {
   const day = 24 * 60 * 60 * 1000;
@@ -189,13 +254,13 @@ function athkarWindowEnd(window: AthkarWindow, schedule: ScheduleItem[], now: Da
   }
   return endMs >= now.getTime() && now.getTime() >= startMs ? new Date(endMs) : undefined;
 }
-function eventKey(item: string, day = new Date()) {
-  return `${item}:${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
-}
 
 function Header() {
   return <header className="topbar">
-    <Link href="/" className="brand" aria-label="Quiet Lamp home" data-testid="link-brand-home"><span className="brand-mark" />Quiet Lamp</Link>
+    <Link href="/" className="brand" aria-label="mishkah home" data-testid="link-brand-home">
+      <img src={`${import.meta.env.BASE_URL}mishkah-mark.png`} alt="" className="brand-mark-img" />
+      <span>mishkah</span>
+    </Link>
   </header>;
 }
 
@@ -204,7 +269,7 @@ function Layout({ children, narrow = false }: { children: ReactNode; narrow?: bo
 }
 
 function LoadingPage() {
-  return <Layout><div className="eyebrow">Quiet Lamp Companion</div><div className="skeleton" style={{ height: 42, width: 260, marginTop: 14 }} /><div className="panel" style={{ padding: 24, marginTop: 28 }}><div className="skeleton" style={{ height: 120 }} /></div></Layout>;
+  return <Layout><div className="eyebrow">mishkah companion</div><div className="skeleton" style={{ height: 42, width: 260, marginTop: 14 }} /><div className="panel" style={{ padding: 24, marginTop: 28 }}><div className="skeleton" style={{ height: 120 }} /></div></Layout>;
 }
 
 function ErrorNotice({ message, retry }: { message: string; retry: () => void }) {
@@ -218,39 +283,147 @@ function Toast({ text, onClose }: { text: string; onClose: () => void }) {
 
 function useToastMessage() {
   const [toast, setToast] = useState('');
-  const showToast = (text: string) => setToast(text);
+  const showToast = useCallback((text: string) => setToast(text), []);
   const node = toast ? <Toast text={toast} onClose={() => setToast('')} /> : null;
   return { showToast, node };
 }
 
+function WindowFields({ name, value, onChange }: { name: string; value: AthkarWindow; onChange: (next: AthkarWindow) => void }) {
+  const anchors = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+  const key = name.toLowerCase().replaceAll(' ', '-');
+  return <div className="window-subcard">
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+      <div className="label">{name}</div>
+      <select className="select" style={{ width: 138, minHeight: 32, fontSize: 11 }} value={value.mode} onChange={(e) => onChange({ ...value, mode: e.target.value as AthkarWindow['mode'] })} aria-label={`${name} window mode`} data-testid={`select-${key}-mode`}>
+        <option value="anchors">Prayer anchors</option>
+        <option value="clock">Clock times</option>
+      </select>
+    </div>
+    {value.mode === 'clock' ? <div className="field-grid" style={{ marginTop: 12 }}>
+      <label className="subtle" style={{ fontSize: 11 }}>From<input className="input" type="time" value={value.startTime} onChange={(e) => onChange({ ...value, startTime: e.target.value })} data-testid={`input-${key}-start-time`} /></label>
+      <label className="subtle" style={{ fontSize: 11 }}>Until<input className="input" type="time" value={value.endTime} onChange={(e) => onChange({ ...value, endTime: e.target.value })} data-testid={`input-${key}-end-time`} /></label>
+    </div> : <div className="field-grid" style={{ marginTop: 12 }}>
+      <label className="subtle" style={{ fontSize: 11 }}>Starts after<select className="select" value={value.startAnchor} onChange={(e) => onChange({ ...value, startAnchor: e.target.value as AthkarWindow['startAnchor'] })} data-testid={`select-${key}-start-anchor`}>{anchors.map((a) => <option key={a}>{a}</option>)}</select></label>
+      <label className="subtle" style={{ fontSize: 11 }}>Start offset (min)<input className="input" type="number" min="-720" max="720" value={value.startOffset} onChange={(e) => onChange({ ...value, startOffset: Number(e.target.value) })} data-testid={`input-${key}-start-offset`} /></label>
+      <label className="subtle" style={{ fontSize: 11 }}>Ends after<select className="select" value={value.endAnchor} onChange={(e) => onChange({ ...value, endAnchor: e.target.value as AthkarWindow['endAnchor'] })} data-testid={`select-${key}-end-anchor`}>{anchors.map((a) => <option key={a}>{a}</option>)}</select></label>
+      <label className="subtle" style={{ fontSize: 11 }}>End offset (min)<input className="input" type="number" min="-720" max="720" value={value.endOffset} onChange={(e) => onChange({ ...value, endOffset: Number(e.target.value) })} data-testid={`input-${key}-end-offset`} /></label>
+    </div>}
+  </div>;
+}
+
+function ToggleRow({ title, detail, checked, onChange, testId }: { title: string; detail: string; checked: boolean; onChange: (checked: boolean) => void; testId: string }) {
+  return <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: '1px solid hsl(var(--border))' }}>
+    <div><div className="label">{title}</div><div className="subtle" style={{ fontSize: 11, marginTop: 2 }}>{detail}</div></div>
+    <button type="button" className="switch" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} aria-label={title} data-testid={testId}><span /></button>
+  </div>;
+}
+
 function Home() {
   const client = useQueryClient();
-  const { lampId } = useLampScope();
+  const { lampId, connectLamp } = useLampScope();
   const selectedLamp = lampId ?? 'lamp_01';
   const settingsQuery = useGetLampSettings({ lamp: selectedLamp }, { query: { queryKey: getGetLampSettingsQueryKey({ lamp: selectedLamp }), retry: 1 } });
   const historyQuery = useGetLampHistory({ lamp: selectedLamp, limit: 100 }, { query: { queryKey: getGetLampHistoryQueryKey({ lamp: selectedLamp, limit: 100 }), retry: 1, refetchInterval: 15000 } });
   const deviceQuery = useGetDeviceState({ lamp: selectedLamp }, { query: { queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }), retry: 1, refetchInterval: 15000 } });
   const health = useHealthCheck({ query: { queryKey: getHealthCheckQueryKey(), retry: 1, refetchInterval: 30000 } });
-  const schedule = usePrayerSchedule(settingsQuery.data);
+  const save = useSaveLampSettings();
   const createEntry = useCreateLampHistoryEntry();
+  const undoEntry = useUndoLampHistoryEntry();
+  const schedule = usePrayerSchedule(settingsQuery.data);
+  const { showToast, node } = useToastMessage();
+
   const [now, setNow] = useState(new Date());
   const [activePreset, setActivePreset] = useState(0);
-  const { showToast, node } = useToastMessage();
-  useEffect(() => { const t = window.setInterval(() => setNow(new Date()), 1000); return () => window.clearInterval(t); }, []);
+
+  // Prayer schedule drawer state inside Prayer times card
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [places, setPlaces] = useState<{ name: string; latitude: number; longitude: number; country?: string }[]>([]);
+  const [placeLoading, setPlaceLoading] = useState(false);
+
+  // Light pill selection & inline RGB editor state inside Lamp status card
+  const [selectedLight, setSelectedLight] = useState<SelectedLight | null>(null);
+  const [editingColor, setEditingColor] = useState<RgbColor>({ r: 210, g: 235, b: 255 });
+  const [editingPresetName, setEditingPresetName] = useState('');
+  const [previewEnabled, setPreviewEnabled] = useState(false);
+  const previewSyncTimer = useRef<number | null>(null);
+
+  // Athkar windows draft state
+  const [morningDraft, setMorningDraft] = useState<AthkarWindow | null>(null);
+  const [eveningDraft, setEveningDraft] = useState<AthkarWindow | null>(null);
+  const [windowsDirty, setWindowsDirty] = useState(false);
+
+  // Switch lamp ID state
+  const [nextLampId, setNextLampId] = useState(selectedLamp);
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    setNextLampId(selectedLamp);
+    setSelectedLight(null);
+    setWindowsDirty(false);
+  }, [selectedLamp]);
 
   const data = settingsQuery.data;
+
+  useEffect(() => {
+    if (!data) return;
+    setPreviewEnabled(Boolean(data.demoMode));
+    if (!windowsDirty) {
+      setMorningDraft(data.morningWindow);
+      setEveningDraft(data.eveningWindow);
+    }
+    if (data.latitude == null) {
+      setScheduleOpen(true);
+    }
+  }, [data, windowsDirty]);
+
+  useEffect(() => () => {
+    if (previewSyncTimer.current) window.clearTimeout(previewSyncTimer.current);
+  }, []);
+
+  const persistSettings = useCallback((next: LampSettingsInput, toastMessage?: string) => {
+    save.mutate({ data: next, params: { lamp: selectedLamp } }, {
+      onSuccess: (result: LampSettings) => {
+        client.setQueryData(getGetLampSettingsQueryKey({ lamp: selectedLamp }), result);
+        client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }) });
+        if (toastMessage) showToast(toastMessage);
+      },
+      onError: () => showToast('Could not save settings. Please try again.'),
+    });
+  }, [client, save, selectedLamp, showToast]);
+
+  const syncPreviewToLamp = useCallback((base: LampSettings, enabled: boolean, color: RgbColor) => {
+    if (previewSyncTimer.current) window.clearTimeout(previewSyncTimer.current);
+    previewSyncTimer.current = window.setTimeout(() => {
+      const next: LampSettingsInput = {
+        ...toSettingsInput(base),
+        demoMode: enabled,
+        demoTop: color,
+        demoBottom: color,
+      };
+      persistSettings(next);
+    }, 220);
+  }, [persistSettings]);
+
   const prayerItems = schedule.items;
+  const prayerNotifsOn = data?.prayerNotificationsEnabled ?? true;
+  const athkarNotifsOn = data?.athkarNotificationsEnabled ?? true;
+
   const nextPrayer = prayerItems.find((p) => prayerNames.includes(p.name) && p.time > now)
     ?? (() => {
       const fajr = prayerItems.find((p) => p.name === 'Fajr');
       return fajr ? { ...fajr, time: new Date(fajr.time.getTime() + 24 * 60 * 60 * 1000) } : undefined;
     })();
-  const activeAthkar = data ? [
+  const activeAthkar = data && athkarNotifsOn ? [
     ...(isAthkarWindowActive(data.morningWindow, prayerItems, now) ? [{ item: 'Morning athkar', category: 'athkar' as const }] : []),
     ...(isAthkarWindowActive(data.eveningWindow, prayerItems, now) ? [{ item: 'Evening athkar', category: 'athkar' as const }] : []),
   ] : [];
   const completedToday = historyQuery.data ?? [];
-  const activePrayer = activePrayerName(prayerItems, now);
+  const activePrayer = prayerNotifsOn ? activePrayerName(prayerItems, now) : null;
   const prayerIsActive = Boolean(activePrayer);
   const activeChoices = [
     ...(prayerIsActive && activePrayer ? [{ item: activePrayer, category: 'prayer' as const }] : []),
@@ -278,7 +451,7 @@ function Home() {
       try {
         const registration = await navigator.serviceWorker.ready;
         if (cancelled) return;
-        await registration.showNotification('Quiet Lamp', {
+        await registration.showNotification('mishkah', {
           body: `${countdownClock(countdownTarget, new Date())} left for ${countdownLabel}`,
           tag: 'quiet-lamp-countdown',
           silent: true,
@@ -290,48 +463,266 @@ function Home() {
     return () => { cancelled = true; window.clearInterval(interval); };
   }, [data?.countdownEnabled, countdownLabel, countdownTarget?.getTime()]);
 
-  const invalidate = () => {
+  const invalidateHistory = () => {
     client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ lamp: selectedLamp, limit: 100 }) });
     client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }) });
   };
   const completeItem = (item: string, category: 'prayer' | 'athkar') => {
     createEntry.mutate({ data: { item, category, source: 'App', completedAt: new Date().toISOString() }, params: { lamp: selectedLamp } }, {
-      onSuccess: () => { invalidate(); showToast(`${item} marked complete`); },
+      onSuccess: () => { invalidateHistory(); showToast(`${item} marked complete`); },
       onError: () => showToast('Could not save this completion. Try again.'),
     });
   };
+  const undoHistory = (entry: LampHistoryEntry) => {
+    undoEntry.mutate({ data: { id: entry.id }, params: { lamp: selectedLamp } }, {
+      onSuccess: () => { invalidateHistory(); showToast(`${entry.item} completion undone`); },
+      onError: () => showToast('Could not undo this completion.'),
+    });
+  };
+
   if (settingsQuery.isLoading) return <LoadingPage />;
-  if (!data) return <Layout><div className="eyebrow">Quiet Lamp Companion</div><h1 className="page-title">A softer way to keep time.</h1><ErrorNotice message="Your lamp settings could not be loaded." retry={() => settingsQuery.refetch()} /></Layout>;
+  if (!data) return <Layout><div className="eyebrow">mishkah companion</div><h1 className="page-title">A softer way to keep time.</h1><ErrorNotice message="Your lamp settings could not be loaded." retry={() => settingsQuery.refetch()} /></Layout>;
+
+  const presets = (data.normalPresets?.length ? data.normalPresets : defaultPresets).slice(0, 5);
+  const safePresetIndex = Math.min(activePreset, presets.length - 1);
+
+  const searchPlaces = async () => {
+    if (search.trim().length < 2) { setPlaces([]); return; }
+    setPlaceLoading(true);
+    try {
+      const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(search.trim())}&count=5&language=en&format=json`);
+      if (!res.ok) throw new Error();
+      const payload = await res.json();
+      const results = (payload.results ?? []).map((p: any) => ({ name: p.name, latitude: p.latitude, longitude: p.longitude, country: p.country }));
+      setPlaces(results);
+      if (!results.length) showToast('No places found. Try another city.');
+    } catch {
+      showToast('Place search is unavailable. Try device location instead.');
+    } finally {
+      setPlaceLoading(false);
+    }
+  };
+
+  const selectPlace = (place: { name: string; latitude: number; longitude: number; country?: string }) => {
+    setPlaces([]);
+    setSearch('');
+    persistSettings({
+      ...toSettingsInput(data),
+      city: place.name,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      timezone: null,
+    }, `${place.name} selected`);
+  };
+
+  const locate = () => {
+    if (!navigator.geolocation) { showToast('Location is not available in this browser.'); return; }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        persistSettings({
+          ...toSettingsInput(data),
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          city: 'Current location',
+        }, 'Location updated');
+      },
+      () => showToast('Location permission was not granted.'),
+      { enableHighAccuracy: false, timeout: 10000 },
+    );
+  };
+
+  const selectColorButton = (selection: SelectedLight, color: RgbColor, presetName?: string) => {
+    setSelectedLight(selection);
+    setEditingColor({ r: color.r, g: color.g, b: color.b });
+    if (selection.kind === 'preset') {
+      setActivePreset(selection.index);
+      setEditingPresetName(presetName ?? presets[selection.index]?.name ?? `Mode ${selection.index + 1}`);
+    }
+    if (previewEnabled) {
+      syncPreviewToLamp(data, true, color);
+    }
+  };
+
+  const togglePreview = () => {
+    const nextEnabled = !previewEnabled;
+    setPreviewEnabled(nextEnabled);
+    const activeColor = selectedLight ? editingColor : (presets[safePresetIndex] ?? defaultPresets[0]);
+    if (nextEnabled) {
+      syncPreviewToLamp(data, true, activeColor);
+      showToast('Preview on · select any color to test');
+    } else {
+      syncPreviewToLamp(data, false, activeColor);
+      showToast('Preview off');
+    }
+  };
+
+  const onRgbSliderChange = (channel: 'r' | 'g' | 'b', value: number) => {
+    const next = { ...editingColor, [channel]: value };
+    setEditingColor(next);
+    if (previewEnabled) {
+      syncPreviewToLamp(data, true, next);
+    }
+  };
+
+  const saveSelectedColor = () => {
+    if (!selectedLight) return;
+    const base = toSettingsInput(data);
+    if (selectedLight.kind === 'color') {
+      persistSettings({
+        ...base,
+        colors: { ...base.colors, [selectedLight.key]: editingColor },
+      }, `${selectedLight.label} color saved`);
+    } else {
+      const trimmed = editingPresetName.trim() || `Mode ${selectedLight.index + 1}`;
+      const nextPresets = presets.map((preset, i) =>
+        i === selectedLight.index ? { name: trimmed.slice(0, 40), ...editingColor } : preset,
+      );
+      persistSettings({
+        ...base,
+        normalPresets: nextPresets,
+      }, `${trimmed} saved`);
+    }
+  };
+
+  const addLightMode = () => {
+    if (presets.length >= 5) return;
+    const last = presets[presets.length - 1] ?? defaultPresets[0];
+    const newPreset: NormalLampPreset = {
+      name: `Mode ${presets.length + 1}`,
+      r: last.r,
+      g: last.g,
+      b: last.b,
+    };
+    const nextPresets = [...presets, newPreset];
+    const newIndex = nextPresets.length - 1;
+    persistSettings({ ...toSettingsInput(data), normalPresets: nextPresets }, `${newPreset.name} added`);
+    setActivePreset(newIndex);
+    setSelectedLight({ kind: 'preset', index: newIndex });
+    setEditingColor({ r: newPreset.r, g: newPreset.g, b: newPreset.b });
+    setEditingPresetName(newPreset.name);
+    if (previewEnabled) syncPreviewToLamp(data, true, newPreset);
+  };
+
+  const removeSelectedPreset = () => {
+    if (!selectedLight || selectedLight.kind !== 'preset' || presets.length <= 1) return;
+    const removedName = presets[selectedLight.index]?.name ?? 'Light mode';
+    const nextPresets = presets.filter((_, i) => i !== selectedLight.index);
+    setSelectedLight(null);
+    setActivePreset(0);
+    persistSettings({ ...toSettingsInput(data), normalPresets: nextPresets }, `${removedName} removed`);
+  };
+
+  const resetCalmingDefaults = () => {
+    setSelectedLight(null);
+    persistSettings({
+      ...toSettingsInput(data),
+      warningMinutes: 5,
+      colors: { ...calmingColors },
+      normalPresets: defaultPresets.map((p) => ({ ...p })),
+    }, 'Calming defaults restored');
+  };
+
+  const changeCountdown = async (checked: boolean) => {
+    if (checked && 'Notification' in window && Notification.permission === 'default') {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') showToast('On-screen countdown is on. System notifications remain off.');
+    }
+    persistSettings({ ...toSettingsInput(data), countdownEnabled: checked }, checked ? 'Countdown enabled' : 'Countdown paused');
+  };
+
+  const saveAthkarWindows = () => {
+    if (!morningDraft || !eveningDraft) return;
+    setWindowsDirty(false);
+    persistSettings({
+      ...toSettingsInput(data),
+      morningWindow: morningDraft,
+      eveningWindow: eveningDraft,
+    }, 'Athkar windows saved');
+  };
 
   const lampOnline = health.data?.status === 'ok' || health.data?.status === 'healthy';
   const activeCount = activeChoices.length;
   const device: DeviceState | undefined = deviceQuery.data;
+
+  const selectedLabel = selectedLight
+    ? selectedLight.kind === 'color'
+      ? selectedLight.label
+      : (editingPresetName.trim() || presets[selectedLight.index]?.name || 'Light mode')
+    : null;
+  const selectedPurpose = selectedLight
+    ? selectedLight.kind === 'color'
+      ? selectedLight.purpose
+      : 'Light mode'
+    : null;
+
+  const heroColor: RgbColor = previewEnabled
+    ? (selectedLight ? editingColor : (data.demoTop ?? presets[safePresetIndex]))
+    : (selectedLight?.kind === 'preset' ? editingColor : presets[safePresetIndex]);
+
   return <Layout>
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start' }}>
-      <div><div className="eyebrow">A little light, in good time</div><h1 className="page-title">Your day, gently held.</h1>
-        <p className="subtle" style={{ marginTop: 8 }}>{new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}{data.city ? ` · ${data.city}` : ''}</p>
+      <div>
+        <div className="eyebrow">A little light, in good time</div>
+        <h1 className="page-title">Your day, gently held.</h1>
+        <p className="subtle" style={{ marginTop: 8 }}>
+          {new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}
+          {data.city ? ` · ${data.city}` : ''}
+        </p>
       </div>
-      <a href="#settings" className="btn btn-small" aria-label="Adjust companion" data-testid="link-settings-short">Adjust</a>
     </div>
-    {schedule.error && <div className="subtle" role="status" style={{ marginTop: 14 }} data-testid="status-prayer-schedule-error">{schedule.error} <button className="btn btn-quiet btn-small" onClick={() => settingsQuery.refetch()} data-testid="button-retry-prayer-schedule">Retry</button></div>}
-    {data.countdownEnabled && countdownTarget && countdownLabel && <div className="countdown-strip" role="status" aria-live="polite" data-testid="status-countdown"><Clock3 size={14} />{countdownClock(countdownTarget, now)} left for {countdownLabel}</div>}
 
-    <section className="panel hero-panel" style={{ padding: '25px 28px', marginTop: 27 }}>
+    {schedule.error && <div className="subtle" role="status" style={{ marginTop: 14 }} data-testid="status-prayer-schedule-error">
+      {schedule.error} <button className="btn btn-quiet btn-small" onClick={() => settingsQuery.refetch()} data-testid="button-retry-prayer-schedule">Retry</button>
+    </div>}
+
+    {data.countdownEnabled && countdownTarget && countdownLabel && <div className="countdown-strip" role="status" aria-live="polite" data-testid="status-countdown">
+      <Clock3 size={14} />{countdownClock(countdownTarget, now)} left for {countdownLabel}
+    </div>}
+
+    <section className="panel hero-panel" style={{ padding: '25px 28px', marginTop: 24 }}>
       <div>
         <div className="eyebrow">Next reminder</div>
-        <div style={{ fontSize: 27, fontWeight: 600, letterSpacing: '-.055em', marginTop: 7 }}>{nextPrayer?.name ?? (activeChoices[0]?.item ?? (data.latitude == null ? 'Set your location' : 'No reminder ahead'))}</div>
-        <div className="subtle" style={{ marginTop: 4 }}>{nextPrayer ? `At ${fmtTime(nextPrayer.time)}` : data.latitude == null ? 'Choose a location to calculate prayer times.' : 'Your lamp is in a quiet moment.'}</div>
-        {data.latitude == null && <a href="#settings" className="btn btn-small" style={{ marginTop: 12 }} data-testid="link-choose-location">Choose location <ChevronRight size={13} /></a>}
+        <div style={{ fontSize: 27, fontWeight: 600, letterSpacing: '-.055em', marginTop: 7 }}>
+          {nextPrayer?.name ?? (activeChoices[0]?.item ?? (data.latitude == null ? 'Set your location' : 'No reminder ahead'))}
+        </div>
+        <div className="subtle" style={{ marginTop: 4 }}>
+          {nextPrayer ? `At ${fmtTime(nextPrayer.time)}` : data.latitude == null ? 'Choose a location in Prayer times below.' : 'Your lamp is in a quiet moment.'}
+        </div>
+        {previewEnabled && <div className="preview-badge" data-testid="status-preview-active">
+          <span className="light-pill-dot" style={{ background: asHex(heroColor) }} />
+          Previewing {selectedLabel ?? 'lamp light'}
+        </div>}
       </div>
-      <div className="lamp-ring pulse" aria-label="Lamp glow" data-testid="status-lamp-glow"><div className="lamp-core" style={{ background: asHex(data.normalPresets[activePreset]) }} /></div>
+      <div className="lamp-ring pulse" aria-label="Lamp glow" data-testid="status-lamp-glow">
+        <div className="lamp-core" style={{ background: asHex(heroColor) }} />
+      </div>
     </section>
 
     <div className="dashboard-grid" style={{ marginTop: 16 }}>
-      <section className="panel" style={{ padding: '20px 22px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 11 }}>
-          <div><div className="eyebrow">Today</div><div className="label" style={{ marginTop: 5 }}>Prayer times</div></div>
-          <div className="subtle" style={{ fontSize: 11 }}>{methodNames[data.calculationMethod] ?? `Method ${data.calculationMethod}`}</div>
+      {/* Card 1: Prayer times + embedded Prayer schedule settings */}
+      <section className="panel" style={{ padding: '20px 22px' }} data-testid="card-prayer-times">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
+          <div>
+            <div className="eyebrow">Today</div>
+            <div className="label" style={{ marginTop: 5 }}>Prayer times</div>
+            <div className="subtle" style={{ fontSize: 11, marginTop: 2 }}>
+              {data.city || 'Location not set'} · {methodNames[data.calculationMethod] ?? `Method ${data.calculationMethod}`}
+              {data.asrMethod === 1 ? ' · Hanafi' : ''}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-small"
+            aria-expanded={scheduleOpen}
+            onClick={() => setScheduleOpen((open) => !open)}
+            data-testid="button-toggle-prayer-schedule"
+          >
+            Schedule
+            <ChevronDown size={14} style={{ transform: scheduleOpen ? 'rotate(180deg)' : undefined, transition: 'transform .18s ease' }} />
+          </button>
         </div>
+
         {schedule.items.length ? schedule.items.filter((p) => prayerNames.includes(p.name)).map((p, i) => {
           const passed = p.time < now && i !== 0;
           const done = completedToday.some((entry) => entry.item === p.name && new Date(entry.completedAt).toDateString() === now.toDateString());
@@ -340,40 +731,440 @@ function Home() {
             {done ? <span className="subtle" style={{ display: 'flex', gap: 5, alignItems: 'center', fontSize: 11 }}><Check size={13} />Done</span> : <span />}
             <span className="mono" style={{ fontSize: 12 }}>{fmtTime(p.time)}</span>
           </div>;
-        }) : schedule.error ? <p className="subtle">Prayer times are unavailable right now.</p> : <div className="location-empty"><p className="subtle">Choose a location below to see prayer times.</p></div>}
+        }) : schedule.error ? <p className="subtle">Prayer times are unavailable right now.</p> : <div className="location-empty"><p className="subtle">Set your location below to calculate prayer times.</p></div>}
+
+        {scheduleOpen && <div className="schedule-drawer" data-testid="panel-prayer-schedule">
+          <div className="eyebrow" style={{ marginBottom: 10 }}>Location & calculation</div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
+            <label className="subtle" style={{ fontSize: 11, flex: 1 }}>
+              Find a city
+              <input
+                className="input"
+                placeholder="Search city"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void searchPlaces(); } }}
+                data-testid="input-city-search"
+              />
+            </label>
+            <button type="button" className="btn btn-small" onClick={() => void searchPlaces()} disabled={placeLoading} data-testid="button-search-city">
+              {placeLoading ? 'Searching' : 'Search'}
+            </button>
+          </div>
+          {places.length > 0 && <div style={{ marginTop: 8, border: '1px solid hsl(var(--border))', borderRadius: 10, overflow: 'hidden' }}>
+            {places.map((p, i) => <button
+              type="button"
+              key={`${p.name}-${i}`}
+              className="btn btn-quiet"
+              style={{ width: '100%', justifyContent: 'flex-start', borderRadius: 0, border: 0, borderBottom: '1px solid hsl(var(--border))' }}
+              onClick={() => selectPlace(p)}
+              data-testid={`button-place-${i}`}
+            >
+              {p.name}{p.country ? `, ${p.country}` : ''}
+            </button>)}
+          </div>}
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, gap: 10 }}>
+            <div>
+              <div className="label">{data.city || 'Location not set'}</div>
+              <div className="subtle" style={{ fontSize: 10, marginTop: 2 }}>
+                {data.latitude != null && data.longitude != null ? `${data.latitude.toFixed(3)}, ${data.longitude.toFixed(3)}` : 'Search a city or use device location'}
+              </div>
+            </div>
+            <button type="button" className="btn btn-small" onClick={locate} data-testid="button-use-location">
+              <LocateFixed size={13} />Use location
+            </button>
+          </div>
+
+          <div className="field-grid" style={{ marginTop: 13 }}>
+            <label className="subtle" style={{ display: 'block', fontSize: 11 }}>
+              Calculation method
+              <select
+                className="select"
+                value={data.calculationMethod}
+                onChange={(e) => persistSettings({ ...toSettingsInput(data), calculationMethod: Number(e.target.value) }, 'Calculation method updated')}
+                data-testid="select-calculation-method"
+              >
+                {Object.entries(methodNames).map(([key, value]) => <option value={key} key={key}>{value}</option>)}
+              </select>
+            </label>
+            <label className="subtle" style={{ display: 'block', fontSize: 11 }}>
+              Asr calculation
+              <select
+                className="select"
+                value={data.asrMethod}
+                onChange={(e) => persistSettings({ ...toSettingsInput(data), asrMethod: Number(e.target.value) as 0 | 1 }, 'Asr calculation updated')}
+                data-testid="select-asr-method"
+              >
+                <option value={0}>Standard · Shafi</option>
+                <option value={1}>Hanafi</option>
+              </select>
+            </label>
+          </div>
+        </div>}
       </section>
 
-      <section className="panel" style={{ padding: '20px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-        <div>
-          <div className="eyebrow">Lamp status</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 11, fontSize: 13, fontWeight: 600 }} data-testid="status-lamp-connectivity"><span className={`status-dot ${lampOnline ? '' : 'offline'}`} />{lampOnline ? 'Sync available' : 'Waiting to sync'}</div>
-          <div className="subtle" style={{ marginTop: 8, fontSize: 11 }}>Ring {device?.a1 ? '1 active' : 'ready'} <span style={{ margin: '0 6px' }}>·</span> {device?.sync ? 'Rings synchronized' : 'Rings independent'}</div>
-          <div className="rule" style={{ margin: '18px 0 15px' }} />
-          <div className="eyebrow">Light</div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-            {(data.normalPresets ?? []).slice(0, 5).map((preset, index) => <button key={preset.name} className={`btn btn-small ${activePreset === index ? 'btn-primary' : ''}`} aria-label={`Select ${preset.name} light preset`} title={preset.name} onClick={() => setActivePreset(index)} data-testid={`button-preset-${index + 1}`}><span style={{ width: 9, height: 9, borderRadius: 20, background: asHex(preset) }} />{preset.name}</button>)}
+      {/* Card 2: Lamp status + all Light settings */}
+      <section className="panel" style={{ padding: '20px 22px' }} data-testid="card-lamp-light">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+          <div>
+            <div className="eyebrow">Lamp status</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13, fontWeight: 600 }} data-testid="status-lamp-connectivity">
+              <span className={`status-dot ${lampOnline ? '' : 'offline'}`} />
+              {lampOnline ? 'Sync available' : 'Waiting to sync'}
+            </div>
+            <div className="subtle" style={{ marginTop: 4, fontSize: 11 }}>
+              Ring {device?.a1 ? '1 active' : 'ready'} · {device?.sync ? 'Rings synchronized' : 'Rings independent'}
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="subtle" style={{ fontSize: 11, fontWeight: 600 }}>Preview</span>
+            <button
+              type="button"
+              className="switch"
+              role="switch"
+              aria-checked={previewEnabled}
+              aria-label="Toggle light preview"
+              onClick={togglePreview}
+              data-testid="switch-light-preview"
+            ><span /></button>
           </div>
         </div>
-        <a href="#settings" className="btn btn-quiet btn-small" style={{ marginTop: 16, justifyContent: 'flex-start' }} data-testid="link-adjust-light">Adjust light</a>
+
+        <div className="rule" style={{ margin: '15px 0 4px' }} />
+
+        {/* Group 1: Prayer lights */}
+        <div className={`light-group ${prayerNotifsOn ? '' : 'light-group-faded'}`} data-testid="group-light-prayer">
+          <div className="light-group-head">
+            <span className="eyebrow">Prayer {!prayerNotifsOn ? '· Off' : ''}</span>
+            <button
+              type="button"
+              className="switch"
+              role="switch"
+              aria-checked={prayerNotifsOn}
+              aria-label="Toggle prayer notifications"
+              onClick={() => persistSettings({ ...toSettingsInput(data), prayerNotificationsEnabled: !prayerNotifsOn }, !prayerNotifsOn ? 'Prayer notifications on' : 'Prayer notifications off')}
+              data-testid="switch-prayer-notifs"
+            ><span /></button>
+          </div>
+          <div className="light-pills">
+            {prayerNames.map((name) => {
+              const color = data.colors[name] ?? calmingColors[name];
+              const isSelected = selectedLight?.kind === 'color' && selectedLight.key === name;
+              return <button
+                type="button"
+                key={name}
+                className={`light-pill ${isSelected ? 'is-selected' : ''}`}
+                onClick={() => selectColorButton({ kind: 'color', key: name, label: name, purpose: 'Prayer reminder' }, color)}
+                data-testid={`button-light-${name.toLowerCase()}`}
+              >
+                <span className="light-pill-dot" style={{ background: asHex(isSelected ? editingColor : color) }} />
+                {name}
+              </button>;
+            })}
+          </div>
+        </div>
+
+        {/* Group 2: Athkar lights */}
+        <div className={`light-group ${athkarNotifsOn ? '' : 'light-group-faded'}`} data-testid="group-light-athkar">
+          <div className="light-group-head">
+            <span className="eyebrow">Athkar {!athkarNotifsOn ? '· Off' : ''}</span>
+            <button
+              type="button"
+              className="switch"
+              role="switch"
+              aria-checked={athkarNotifsOn}
+              aria-label="Toggle athkar notifications"
+              onClick={() => persistSettings({ ...toSettingsInput(data), athkarNotificationsEnabled: !athkarNotifsOn }, !athkarNotifsOn ? 'Athkar notifications on' : 'Athkar notifications off')}
+              data-testid="switch-athkar-notifs"
+            ><span /></button>
+          </div>
+          <div className="light-pills">
+            {[
+              { key: 'morningAthkar', label: 'Morning athkar' },
+              { key: 'eveningAthkar', label: 'Evening athkar' },
+            ].map(({ key, label }) => {
+              const color = data.colors[key] ?? calmingColors[key];
+              const isSelected = selectedLight?.kind === 'color' && selectedLight.key === key;
+              return <button
+                type="button"
+                key={key}
+                className={`light-pill ${isSelected ? 'is-selected' : ''}`}
+                onClick={() => selectColorButton({ kind: 'color', key, label, purpose: 'Athkar reminder' }, color)}
+                data-testid={`button-light-${key}`}
+              >
+                <span className="light-pill-dot" style={{ background: asHex(isSelected ? editingColor : color) }} />
+                {label}
+              </button>;
+            })}
+          </div>
+        </div>
+
+        {/* Group 3: Light mode presets (up to 5) */}
+        <div className="light-group" data-testid="group-light-mode">
+          <div className="light-group-head">
+            <span className="eyebrow">Light mode</span>
+            <span className="mono subtle" style={{ fontSize: 10 }}>{presets.length} / 5</span>
+          </div>
+          <div className="light-pills">
+            {presets.map((preset, index) => {
+              const isSelected = selectedLight?.kind === 'preset' ? selectedLight.index === index : (!selectedLight && safePresetIndex === index);
+              const isEditingThis = selectedLight?.kind === 'preset' && selectedLight.index === index;
+              return <button
+                type="button"
+                key={`${index}-${preset.name}`}
+                className={`light-pill ${isSelected ? 'is-selected' : ''}`}
+                onClick={() => selectColorButton({ kind: 'preset', index }, preset, preset.name)}
+                data-testid={`button-preset-${index + 1}`}
+              >
+                <span className="light-pill-dot" style={{ background: asHex(isEditingThis ? editingColor : preset) }} />
+                {isEditingThis ? (editingPresetName || preset.name) : preset.name}
+              </button>;
+            })}
+            {presets.length < 5 && <button
+              type="button"
+              className="light-pill light-pill-add"
+              onClick={addLightMode}
+              disabled={save.isPending}
+              data-testid="button-add-light-mode"
+            >
+              <Plus size={13} />Add mode
+            </button>}
+          </div>
+        </div>
+
+        {/* Group 4: Status lights */}
+        <div className="light-group" data-testid="group-light-status">
+          <div className="light-group-head">
+            <span className="eyebrow">Status</span>
+          </div>
+          <div className="light-pills">
+            {[
+              { key: 'alert', label: 'Warning alert', purpose: 'Urgency alert light' },
+              { key: 'done', label: 'Completed', purpose: 'Completion glow' },
+            ].map(({ key, label, purpose }) => {
+              const color = data.colors[key] ?? calmingColors[key];
+              const isSelected = selectedLight?.kind === 'color' && selectedLight.key === key;
+              return <button
+                type="button"
+                key={key}
+                className={`light-pill ${isSelected ? 'is-selected' : ''}`}
+                onClick={() => selectColorButton({ kind: 'color', key, label, purpose }, color)}
+                data-testid={`button-light-${key}`}
+              >
+                <span className="light-pill-dot" style={{ background: asHex(isSelected ? editingColor : color) }} />
+                {label}
+              </button>;
+            })}
+          </div>
+        </div>
+
+        {/* Inline RGB slider editor when any color button is selected */}
+        {selectedLight && <div className="color-editor" data-testid="panel-color-editor">
+          <div className="color-editor-head">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <span className="color-editor-swatch" style={{ background: asHex(editingColor) }} />
+              <div style={{ minWidth: 0 }}>
+                <div className="label" data-testid="text-editor-label">{selectedLabel}</div>
+                <div className="subtle" style={{ fontSize: 10 }}>{selectedPurpose} · <span className="mono">{editingColor.r}, {editingColor.g}, {editingColor.b}</span></div>
+              </div>
+            </div>
+            <button type="button" className="btn btn-quiet btn-small" style={{ padding: '0 6px', minHeight: 28 }} aria-label="Close color editor" onClick={() => setSelectedLight(null)} data-testid="button-close-color-editor">
+              <X size={14} />
+            </button>
+          </div>
+
+          {selectedLight.kind === 'preset' && <label className="subtle" style={{ display: 'block', fontSize: 11, marginBottom: 11 }}>
+            Mode name
+            <input
+              className="input"
+              style={{ minHeight: 36, marginTop: 4 }}
+              maxLength={40}
+              value={editingPresetName}
+              onChange={(e) => setEditingPresetName(e.target.value)}
+              data-testid="input-light-mode-name"
+            />
+          </label>}
+
+          <div className="rgb-sliders">
+            {(['r', 'g', 'b'] as const).map((channel) => <label key={channel} className="rgb-slider-row">
+              <span>{channel.toUpperCase()}</span>
+              <input
+                type="range"
+                min="0"
+                max="255"
+                value={editingColor[channel]}
+                onChange={(e) => onRgbSliderChange(channel, Number(e.target.value))}
+                aria-label={`${selectedLabel} ${channel.toUpperCase()} value`}
+                data-testid={`slider-rgb-${channel}`}
+              />
+              <output>{editingColor[channel]}</output>
+            </label>)}
+          </div>
+
+          <div className="color-editor-actions">
+            {selectedLight.kind === 'preset' && presets.length > 1 ? <button
+              type="button"
+              className="btn btn-quiet btn-small"
+              onClick={removeSelectedPreset}
+              disabled={save.isPending}
+              data-testid="button-remove-light-mode"
+            >
+              <Trash2 size={13} />Remove
+            </button> : <span />}
+            <button
+              type="button"
+              className="btn btn-primary btn-small"
+              onClick={saveSelectedColor}
+              disabled={save.isPending}
+              data-testid="button-save-color"
+            >
+              {save.isPending ? 'Saving…' : 'Save color'} <Check size={13} />
+            </button>
+          </div>
+        </div>}
+
+        {/* Compact urgency & reset footer inside Lamp card */}
+        <div className="rule" style={{ margin: '16px 0 12px' }} />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <label className="subtle" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11 }}>
+            Urgency
+            <select
+              className="select"
+              style={{ width: 'auto', minHeight: 32, fontSize: 11, padding: '0 10px' }}
+              value={data.warningMinutes}
+              onChange={(e) => persistSettings({ ...toSettingsInput(data), warningMinutes: Number(e.target.value) as LampSettingsInput['warningMinutes'] }, 'Urgency duration updated')}
+              data-testid="select-urgency-duration"
+            >
+              {[5, 10, 15, 30].map((n) => <option key={n} value={n}>{n} min before</option>)}
+            </select>
+          </label>
+          <button type="button" className="btn btn-quiet btn-small" onClick={resetCalmingDefaults} disabled={save.isPending} data-testid="button-reset-calming">
+            Reset defaults
+          </button>
+        </div>
       </section>
     </div>
 
+    {/* Row 2: Active completion card */}
     <section className="panel" style={{ marginTop: 16, padding: '20px 22px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-       <div><div className="eyebrow">When you’re ready</div><div className="label" style={{ marginTop: 5 }}>{primaryActive?.item ?? 'Nothing waiting right now'}</div><div className="subtle" style={{ fontSize: 11, marginTop: 4 }}>{activeCount > 1 ? 'One tap completes prayer first; other active reminders stay here.' : primaryActive ? 'Mark this moment complete' : 'The next reminder will appear here.'}</div></div>
+      <div>
+        <div className="eyebrow">When you’re ready</div>
+        <div className="label" style={{ marginTop: 5 }}>{primaryActive?.item ?? 'Nothing waiting right now'}</div>
+        <div className="subtle" style={{ fontSize: 11, marginTop: 4 }}>
+          {activeCount > 1 ? 'One tap completes prayer first; other active reminders stay here.' : primaryActive ? 'Mark this moment complete' : 'The next reminder will appear here.'}
+        </div>
+      </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-         {activeChoices.map((entry, index) => <button key={entry.item} className={`btn ${index === 0 ? 'btn-primary' : ''}`} disabled={createEntry.isPending} onClick={() => completeItem(entry.item, entry.category)} data-testid={`button-complete-${entry.item.toLowerCase().replaceAll(' ', '-')}`}>{createEntry.isPending ? 'Saving…' : index === 0 ? `Complete ${entry.item}` : `Also complete ${entry.item}`} {index === 0 && <Check size={15} />}</button>)}
+        {activeChoices.map((entry, index) => <button
+          key={entry.item}
+          className={`btn ${index === 0 ? 'btn-primary' : ''}`}
+          disabled={createEntry.isPending}
+          onClick={() => completeItem(entry.item, entry.category)}
+          data-testid={`button-complete-${entry.item.toLowerCase().replaceAll(' ', '-')}`}
+        >
+          {createEntry.isPending ? 'Saving…' : index === 0 ? `Complete ${entry.item}` : `Also complete ${entry.item}`} {index === 0 && <Check size={15} />}
+        </button>)}
         <Link href="/tap" className="btn btn-small" data-testid="link-fast-tap">Quick tap <ChevronRight size={14} /></Link>
       </div>
     </section>
 
-    <footer style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 20, flexWrap: 'wrap' }}>
-      <div className="subtle" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 6 }}><LocateFixed size={13} />{data.city || 'Location not set'} <span>·</span>{methodNames[data.calculationMethod] ?? 'Calculation method'}</div>
-       {data.historyEnabled && <HistoryStrip entries={historyQuery.data ?? []} lampId={selectedLamp} />}
-    </footer>
-    {historyQuery.isError && data.historyEnabled && <p className="subtle">Completion history is unavailable right now.</p>}
     {createEntry.isError && <ErrorNotice message="We couldn't save that completion." retry={() => primaryActive && completeItem(primaryActive.item, primaryActive.category)} />}
-    {node}
-    <Settings />
+
+    {/* Row 3: Remaining settings in matching cards */}
+    <div className="cards-grid" style={{ marginTop: 16 }}>
+      {/* Athkar windows card */}
+      <section className="panel" style={{ padding: '20px 22px', opacity: athkarNotifsOn ? 1 : 0.65, transition: 'opacity .2s ease' }} data-testid="card-athkar-windows">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+          <div>
+            <div className="eyebrow">Athkar {!athkarNotifsOn ? '· Off' : ''}</div>
+            <div className="label" style={{ marginTop: 5 }}>Reminder windows</div>
+          </div>
+          {windowsDirty && <button type="button" className="btn btn-primary btn-small" onClick={saveAthkarWindows} disabled={save.isPending} data-testid="button-save-windows">
+            {save.isPending ? 'Saving…' : 'Save windows'} <Check size={13} />
+          </button>}
+        </div>
+        <div style={{ display: 'grid', gap: 10 }}>
+          {morningDraft && <WindowFields name="Morning athkar" value={morningDraft} onChange={(next) => { setMorningDraft(next); setWindowsDirty(true); }} />}
+          {eveningDraft && <WindowFields name="Evening athkar" value={eveningDraft} onChange={(next) => { setEveningDraft(next); setWindowsDirty(true); }} />}
+        </div>
+      </section>
+
+      {/* Preferences & lamp device card */}
+      <section className="panel" style={{ padding: '20px 22px' }} data-testid="card-preferences">
+        <div className="eyebrow">Preferences & lamp</div>
+        <div className="label" style={{ marginTop: 5, marginBottom: 6 }}>Quiet details</div>
+
+        <ToggleRow
+          title="Completion history"
+          detail="Keep a small record of completed reminders"
+          checked={data.historyEnabled}
+          onChange={(checked) => persistSettings({ ...toSettingsInput(data), historyEnabled: checked }, checked ? 'History enabled' : 'History hidden')}
+          testId="switch-history"
+        />
+        <ToggleRow
+          title="Countdown notifications"
+          detail="On-screen timer and system banner"
+          checked={data.countdownEnabled}
+          onChange={(checked) => void changeCountdown(checked)}
+          testId="switch-countdown"
+        />
+
+        <div style={{ marginTop: 14 }}>
+          <div className="eyebrow" style={{ marginBottom: 8 }}>Switch lamp</div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
+            <label className="subtle" style={{ fontSize: 11, flex: 1 }}>
+              Lamp ID
+              <input
+                className="input"
+                value={nextLampId}
+                onChange={(event) => setNextLampId(event.target.value)}
+                maxLength={64}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                data-testid="input-switch-lamp-id"
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-small"
+              onClick={() => {
+                const next = nextLampId.trim();
+                if (!lampIdPattern.test(next)) { showToast('Use 1–64 letters, numbers, underscores, or hyphens.'); return; }
+                connectLamp(next);
+                showToast(`Switched to ${next}`);
+              }}
+              disabled={nextLampId.trim() === selectedLamp}
+              data-testid="button-switch-lamp"
+            >
+              Switch
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    {/* Row 4: Completion history card (when enabled) */}
+    {data.historyEnabled && <section className="panel" style={{ marginTop: 16, padding: '20px 22px' }} data-testid="card-history">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+        <div>
+          <div className="eyebrow">Recent</div>
+          <div className="label" style={{ marginTop: 5 }}>Completion history</div>
+        </div>
+      </div>
+      {historyQuery.isLoading ? <p className="subtle">Loading history…</p> : historyQuery.isError ? <p className="subtle">Completion history is unavailable right now.</p> : historyQuery.data?.length ? historyQuery.data.slice(0, 10).map((entry) => <div className="history-row" key={entry.id}>
+        <div>
+          <div className="label">{entry.item}</div>
+          <div className="subtle history-meta">{new Date(entry.completedAt).toLocaleString()} · {entry.source}</div>
+        </div>
+        <button type="button" className="btn btn-quiet btn-small" onClick={() => undoHistory(entry)} disabled={undoEntry.isPending} aria-label={`Undo ${entry.item}`} data-testid={`button-undo-${entry.id}`}>
+          <RotateCcw size={13} />Undo
+        </button>
+      </div>) : <p className="subtle" style={{ margin: '6px 0 0' }}>No completions recorded yet.</p>}
+    </section>}
+
+    {/* Bottom Verse card */}
     <section className="panel verse-card" aria-labelledby="verse-reference" data-testid="card-quran-verse">
       <div className="eyebrow" id="verse-reference">An-Nur · 24:35</div>
       <p className="verse-text">
@@ -381,336 +1172,9 @@ function Home() {
       </p>
       <div className="subtle verse-attribution">Translation · Sahih International</div>
     </section>
-   </Layout>;
-}
 
-function HistoryStrip({ entries, lampId }: { entries: LampHistoryEntry[]; lampId: string }) {
-  const client = useQueryClient();
-  const undoMutation = useUndoLampHistoryEntry();
-  const latest = [...entries].sort((a, b) => +new Date(b.completedAt) - +new Date(a.completedAt))[0];
-  if (!latest) return <span className="subtle" style={{ fontSize: 11 }}>No completions yet</span>;
-  return <span className="subtle" style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 8 }}>Last: {latest.item} · {fmtTime(new Date(latest.completedAt))}
-     <button className="btn btn-quiet btn-small" aria-label="Undo latest completion" onClick={() => undoMutation.mutate({ data: { id: latest.id }, params: { lamp: lampId } }, { onSuccess: () => { client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ lamp: lampId, limit: 100 }) }); } })} data-testid="button-undo-latest"><RotateCcw size={13} />Undo</button>
-  </span>;
-}
-
-function ColorField({ title, value, onChange }: { title: string; value?: RgbColor; onChange: (color: RgbColor) => void }) {
-  const color = value ?? { r: 120, g: 160, b: 150 };
-  return <div className="color-field">
-    <div className="color-line">
-      <span className="subtle" style={{ fontSize: 12, color: 'hsl(var(--foreground))' }}>{title}</span>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="mono subtle" style={{ fontSize: 10 }}>{color.r}, {color.g}, {color.b}</span><input className="color-input" type="color" value={asHex(color)} onChange={(e) => onChange(fromHex(e.target.value))} aria-label={`${title} color swatch`} data-testid={`input-color-${title.toLowerCase().replaceAll(' ', '-')}`} /></span>
-    </div>
-    <details className="rgb-details">
-      <summary data-testid={`toggle-rgb-${title.toLowerCase().replaceAll(' ', '-')}`}>RGB sliders</summary>
-      <div className="rgb-sliders">
-        {(['r', 'g', 'b'] as const).map((channel) => <label key={channel} className="rgb-slider-row">
-          <span>{channel.toUpperCase()}</span><input type="range" min="0" max="255" value={color[channel]} onChange={(event) => onChange({ ...color, [channel]: Number(event.target.value) })} aria-label={`${title} ${channel.toUpperCase()} value`} data-testid={`slider-color-${title.toLowerCase().replaceAll(' ', '-')}-${channel}`} /><output>{color[channel]}</output>
-        </label>)}
-      </div>
-    </details>
-  </div>;
-}
-
-function WindowFields({ name, value, onChange }: { name: string; value: AthkarWindow; onChange: (next: AthkarWindow) => void }) {
-  const anchors = ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
-  return <div className="panel" style={{ padding: 18, marginTop: 10 }}>
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}><div className="label">{name}</div><select className="select" style={{ width: 130, minHeight: 34, fontSize: 11 }} value={value.mode} onChange={(e) => onChange({ ...value, mode: e.target.value as AthkarWindow['mode'] })} aria-label={`${name} window mode`} data-testid={`select-${name.toLowerCase()}-mode`}><option value="anchors">Prayer anchors</option><option value="clock">Clock times</option></select></div>
-    {value.mode === 'clock' ? <div className="field-grid" style={{ marginTop: 14 }}>
-       <label className="subtle" style={{ fontSize: 11 }}>From<input className="input" type="time" value={value.startTime} onChange={(e) => onChange({ ...value, startTime: e.target.value })} data-testid={`input-${name.toLowerCase().replaceAll(' ', '-')}-start-time`} /></label>
-       <label className="subtle" style={{ fontSize: 11 }}>Until<input className="input" type="time" value={value.endTime} onChange={(e) => onChange({ ...value, endTime: e.target.value })} data-testid={`input-${name.toLowerCase().replaceAll(' ', '-')}-end-time`} /></label>
-    </div> : <div className="field-grid" style={{ marginTop: 14 }}>
-       <label className="subtle" style={{ fontSize: 11 }}>Starts after<select className="select" value={value.startAnchor} onChange={(e) => onChange({ ...value, startAnchor: e.target.value as AthkarWindow['startAnchor'] })} data-testid={`select-${name.toLowerCase().replaceAll(' ', '-')}-start-anchor`}>{anchors.map((a) => <option key={a}>{a}</option>)}</select></label>
-       <label className="subtle" style={{ fontSize: 11 }}>Start offset (minutes)<input className="input" type="number" min="-720" max="720" value={value.startOffset} onChange={(e) => onChange({ ...value, startOffset: Number(e.target.value) })} data-testid={`input-${name.toLowerCase().replaceAll(' ', '-')}-start-offset`} /></label>
-       <label className="subtle" style={{ fontSize: 11 }}>Ends after<select className="select" value={value.endAnchor} onChange={(e) => onChange({ ...value, endAnchor: e.target.value as AthkarWindow['endAnchor'] })} data-testid={`select-${name.toLowerCase().replaceAll(' ', '-')}-end-anchor`}>{anchors.map((a) => <option key={a}>{a}</option>)}</select></label>
-       <label className="subtle" style={{ fontSize: 11 }}>End offset (minutes)<input className="input" type="number" min="-720" max="720" value={value.endOffset} onChange={(e) => onChange({ ...value, endOffset: Number(e.target.value) })} data-testid={`input-${name.toLowerCase().replaceAll(' ', '-')}-end-offset`} /></label>
-    </div>}
-  </div>;
-}
-
-function SettingsSection({ id, number, title, children, action, defaultOpen = false }: { id: string; number: string; title: string; children: ReactNode; action?: ReactNode; defaultOpen?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen);
-  const contentId = `settings-content-${id}`;
-  return <section className="settings-section">
-    <div className="section-head settings-section-head">
-      <button type="button" className="settings-section-toggle" aria-expanded={open} aria-controls={contentId} onClick={() => setOpen((value) => !value)} data-testid={`toggle-section-${id}`}>
-        <span><span className="eyebrow">{number}</span><span className="label settings-section-title">{title}</span></span>
-        <ChevronDown size={16} className={`settings-section-chevron ${open ? 'is-open' : ''}`} aria-hidden="true" />
-      </button>
-      {action}
-    </div>
-    <div id={contentId} className="settings-section-content" hidden={!open}>{children}</div>
-  </section>;
-}
-
-function Settings() {
-  const client = useQueryClient();
-  const { lampId, connectLamp } = useLampScope();
-  const selectedLamp = lampId ?? 'lamp_01';
-  const [nextLampId, setNextLampId] = useState(selectedLamp);
-  const settingsQuery = useGetLampSettings({ lamp: selectedLamp }, { query: { queryKey: getGetLampSettingsQueryKey({ lamp: selectedLamp }), retry: 1 } });
-  const deviceQuery = useGetDeviceState({ lamp: selectedLamp }, { query: { queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }), retry: 1 } });
-  const historyQuery = useGetLampHistory({ lamp: selectedLamp, limit: 100 }, { query: { queryKey: getGetLampHistoryQueryKey({ lamp: selectedLamp, limit: 100 }), retry: 1, refetchInterval: 30000 } });
-  const save = useSaveLampSettings();
-  const undoEntry = useUndoLampHistoryEntry();
-  const [draft, setDraft] = useState<LampSettingsInput>(defaults);
-  const [search, setSearch] = useState('');
-  const [places, setPlaces] = useState<{ name: string; latitude: number; longitude: number; country?: string }[]>([]);
-  const [placeLoading, setPlaceLoading] = useState(false);
-  const [message, setMessage] = useState('');
-  const [paletteName, setPaletteName] = useState('');
-  const [previewColors, setPreviewColors] = useState<Record<string, RgbColor> | null>(null);
-  const [previewing, setPreviewing] = useState(false);
-  const lastSyncedDemo = useRef('');
-  const initializedLamp = useRef<string | null>(null);
-  const stored = settingsQuery.data;
-  useEffect(() => setNextLampId(selectedLamp), [selectedLamp]);
-  useEffect(() => {
-    if (stored && initializedLamp.current !== selectedLamp) {
-      initializedLamp.current = selectedLamp;
-      setDraft({ city: stored.city, latitude: stored.latitude, longitude: stored.longitude, timezone: stored.timezone, calculationMethod: stored.calculationMethod, asrMethod: stored.asrMethod, warningMinutes: stored.warningMinutes, historyEnabled: stored.historyEnabled, countdownEnabled: stored.countdownEnabled, demoMode: stored.demoMode, demoTop: stored.demoTop, demoBottom: stored.demoBottom, previewRing: stored.previewRing, colors: stored.colors, morningWindow: stored.morningWindow, eveningWindow: stored.eveningWindow, normalPresets: stored.normalPresets, savedPalettes: stored.savedPalettes ?? [] });
-    }
-  }, [stored, selectedLamp]);
-  useEffect(() => {
-    if (deviceQuery.data?.spin1 || deviceQuery.data?.spin2) {
-      setDraft((current) => current.previewRing ? { ...current, previewRing: 0 } : current);
-    }
-  }, [deviceQuery.data?.spin1, deviceQuery.data?.spin2]);
-  const setField = <K extends keyof LampSettingsInput>(key: K, value: LampSettingsInput[K]) => setDraft((prev) => ({ ...prev, [key]: value }));
-  const updateColor = (key: string, color: RgbColor) => setDraft((prev) => ({ ...prev, colors: { ...prev.colors, [key]: color } }));
-  const searchPlaces = async () => {
-    if (search.trim().length < 2) { setPlaces([]); return; }
-    setPlaceLoading(true);
-    try {
-      const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(search.trim())}&count=5&language=en&format=json`);
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      setPlaces((data.results ?? []).map((p: any) => ({ name: p.name, latitude: p.latitude, longitude: p.longitude, country: p.country })));
-      if (!(data.results ?? []).length) setMessage('No places found. Try another city.');
-    } catch { setMessage('Place search is unavailable. You can use device location instead.'); }
-    finally { setPlaceLoading(false); }
-  };
-  const locate = () => {
-    if (!navigator.geolocation) { setMessage('Location is not available in this browser.'); return; }
-    navigator.geolocation.getCurrentPosition((pos) => setDraft((prev) => ({ ...prev, latitude: pos.coords.latitude, longitude: pos.coords.longitude, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, city: 'Current location' })), () => setMessage('Location permission was not granted.'), { enableHighAccuracy: false, timeout: 10000 });
-  };
-  const saveSettings = () => save.mutate({ data: draft, params: { lamp: selectedLamp } }, {
-    onSuccess: (result: LampSettings) => { client.setQueryData(getGetLampSettingsQueryKey({ lamp: selectedLamp }), result); client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }) }); setMessage('Settings saved'); },
-    onError: () => setMessage('Settings could not be saved. Please try again.'),
-  });
-  const demoSignature = JSON.stringify([draft.demoMode, draft.demoTop, draft.demoBottom, draft.previewRing]);
-  const storedDemoSignature = stored ? JSON.stringify([stored.demoMode, stored.demoTop, stored.demoBottom, stored.previewRing]) : '';
-  useEffect(() => {
-    if (!stored || demoSignature === storedDemoSignature || demoSignature === lastSyncedDemo.current) return;
-    const timer = window.setTimeout(() => {
-      lastSyncedDemo.current = demoSignature;
-      save.mutate({ data: draft, params: { lamp: selectedLamp } }, {
-        onSuccess: (result: LampSettings) => {
-          client.setQueryData(getGetLampSettingsQueryKey({ lamp: selectedLamp }), result);
-          client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }) });
-          setMessage('Demo light synced');
-        },
-        onError: () => setMessage('Demo light could not sync. Use Save settings to retry.'),
-      });
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [stored, draft, demoSignature, storedDemoSignature, selectedLamp]);
-  const setPresetName = (index: number, name: string) => setDraft((prev) => ({ ...prev, normalPresets: prev.normalPresets.map((preset, i) => i === index ? { ...preset, name } : preset) }));
-  const onDemoColor = (index: number, color: RgbColor) => setDraft((prev) => ({ ...prev, [index === 0 ? 'demoTop' : 'demoBottom']: color }));
-  const addPreset = () => setDraft((prev) => {
-    if (prev.normalPresets.length >= 5) return prev;
-    const { name: _lastName, ...color } = prev.normalPresets[prev.normalPresets.length - 1];
-    return { ...prev, normalPresets: [...prev.normalPresets, { ...color, name: `Preset ${prev.normalPresets.length + 1}` }] };
-  });
-  const removePreset = (index: number) => setDraft((prev) => prev.normalPresets.length <= 1 ? prev : ({
-    ...prev,
-    normalPresets: prev.normalPresets.filter((_, i) => i !== index),
-  }));
-  const resetCalmingDefaults = () => {
-    setDraft((prev) => ({
-      ...prev,
-      warningMinutes: 5,
-      colors: {
-        Fajr: { r: 125, g: 174, b: 187 },
-        Dhuhr: { r: 244, g: 190, b: 127 },
-        Asr: { r: 229, g: 147, b: 109 },
-        Maghrib: { r: 156, g: 135, b: 188 },
-        Isha: { r: 107, g: 124, b: 173 },
-        morningAthkar: { r: 230, g: 191, b: 117 },
-        eveningAthkar: { r: 137, g: 149, b: 187 },
-        done: { r: 120, g: 255, b: 120 },
-        alert: { r: 194, g: 123, b: 94 },
-      },
-      morningWindow: { mode: 'anchors', startAnchor: 'Fajr', startOffset: 0, endAnchor: 'Sunrise', endOffset: 30, startTime: '05:00', endTime: '08:00' },
-      eveningWindow: { mode: 'anchors', startAnchor: 'Asr', startOffset: 0, endAnchor: 'Maghrib', endOffset: 15, startTime: '16:00', endTime: '19:00' },
-      normalPresets: [
-        { name: 'Cool daylight', r: 210, g: 235, b: 255 },
-        { name: 'Neutral white', r: 255, g: 220, b: 165 },
-        { name: 'Cozy warm', r: 255, g: 165, b: 70 },
-      ],
-    }));
-    setMessage('Calming defaults restored');
-  };
-  const previewRotation = (ring: 1 | 2) => setField('previewRing', ring);
-  const changeCountdown = async (checked: boolean) => {
-    if (checked && 'Notification' in window && Notification.permission === 'default') {
-      const permission = await Notification.requestPermission();
-      if (permission !== 'granted') setMessage('On-screen countdown is on. System notifications remain off.');
-    }
-    setField('countdownEnabled', checked);
-  };
-  const undoHistory = (entry: LampHistoryEntry) => undoEntry.mutate({ data: { id: entry.id }, params: { lamp: selectedLamp } }, {
-    onSuccess: () => {
-      client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey({ lamp: selectedLamp, limit: 100 }) });
-      client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }) });
-      setMessage(`${entry.item} completion undone`);
-    },
-    onError: () => setMessage('Could not undo this completion.'),
-  });
-  const selectPlace = (place: { name: string; latitude: number; longitude: number; country?: string }) => {
-    setDraft((prev) => ({ ...prev, city: place.name, latitude: place.latitude, longitude: place.longitude, timezone: null }));
-    setPlaces([]); setSearch(''); setMessage(`${place.name} selected`);
-  };
-   if (settingsQuery.isLoading) return <section className="companion-settings" id="settings"><div className="eyebrow">A few preferences</div><div className="skeleton" style={{ height: 100, marginTop: 14 }} /></section>;
-   if (!stored) return <section className="companion-settings" id="settings"><div className="eyebrow">A few preferences</div><ErrorNotice message="Settings couldn't be loaded." retry={() => settingsQuery.refetch()} /></section>;
-  const device = deviceQuery.data;
-   const persistPaletteDraft = (next: LampSettingsInput, success: string) => save.mutate({ data: next, params: { lamp: selectedLamp } }, {
-     onSuccess: (result) => { client.setQueryData(getGetLampSettingsQueryKey({ lamp: selectedLamp }), result); setDraft((current) => ({ ...current, savedPalettes: result.savedPalettes ?? next.savedPalettes })); setMessage(success); },
-     onError: () => setMessage('Palette could not be saved. Please try again.'),
-   });
-   const savePalette = () => {
-     const name = paletteName.trim();
-     if (!name) { setMessage('Add a palette name first.'); return; }
-     if ((draft.savedPalettes ?? []).length >= 12) { setMessage('Remove a palette before saving another.'); return; }
-     const palette: SavedColorPalette = { id: `palette-${Date.now().toString(36)}`, name: name.slice(0, 40), colors: { ...draft.colors } };
-     const next = { ...draft, savedPalettes: [...(draft.savedPalettes ?? []), palette] };
-     setDraft(next); setPaletteName('');
-     persistPaletteDraft({ city: stored.city, latitude: stored.latitude, longitude: stored.longitude, timezone: stored.timezone, calculationMethod: stored.calculationMethod, asrMethod: stored.asrMethod, warningMinutes: stored.warningMinutes, historyEnabled: stored.historyEnabled, countdownEnabled: stored.countdownEnabled, demoMode: stored.demoMode, demoTop: stored.demoTop, demoBottom: stored.demoBottom, previewRing: stored.previewRing, colors: stored.colors, morningWindow: stored.morningWindow, eveningWindow: stored.eveningWindow, normalPresets: stored.normalPresets, savedPalettes: next.savedPalettes }, 'Palette saved');
-   };
-   const applyPalette = (palette: SavedColorPalette) => {
-     setDraft((current) => ({ ...current, colors: { ...current.colors, ...palette.colors } }));
-     setPreviewColors({ ...draft.colors, ...palette.colors }); setPreviewing(true);
-     setMessage(`${palette.name} applied to the draft`);
-   };
-   const deletePalette = (palette: SavedColorPalette) => {
-     const next = { ...draft, savedPalettes: (draft.savedPalettes ?? []).filter((saved) => saved.id !== palette.id) };
-     setDraft(next);
-     persistPaletteDraft({ city: stored.city, latitude: stored.latitude, longitude: stored.longitude, timezone: stored.timezone, calculationMethod: stored.calculationMethod, asrMethod: stored.asrMethod, warningMinutes: stored.warningMinutes, historyEnabled: stored.historyEnabled, countdownEnabled: stored.countdownEnabled, demoMode: stored.demoMode, demoTop: stored.demoTop, demoBottom: stored.demoBottom, previewRing: stored.previewRing, colors: stored.colors, morningWindow: stored.morningWindow, eveningWindow: stored.eveningWindow, normalPresets: stored.normalPresets, savedPalettes: next.savedPalettes }, `${palette.name} deleted`);
-   };
-   return <section className="companion-settings" id="settings" aria-label="Companion settings">
-        <div className="settings-intro"><div><div className="eyebrow">Your companion</div><div className="label" style={{ marginTop: 5 }}>Small choices, kept here</div></div><span className="subtle" style={{ fontSize: 11 }} data-testid="text-connected-lamp">{device ? 'Lamp connected' : deviceQuery.isError ? 'Lamp not responding' : 'Checking lamp'}</span></div>
-
-       <SettingsSection id="device" number="00 · Device" title="Switch lamp">
-       <section className="panel" style={{ padding: 18 }}>
-       <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
-         <label className="subtle" style={{ fontSize: 11, flex: 1 }}>Lamp ID<input className="input" value={nextLampId} onChange={(event) => setNextLampId(event.target.value)} maxLength={64} autoCapitalize="none" autoCorrect="off" spellCheck={false} data-testid="input-switch-lamp-id" /></label>
-         <button className="btn btn-small" onClick={() => {
-           const next = nextLampId.trim();
-           if (!lampIdPattern.test(next)) { setMessage('Use 1–64 letters, numbers, underscores, or hyphens.'); return; }
-           connectLamp(next);
-           setMessage(`Switched to ${next}`);
-         }} disabled={nextLampId.trim() === selectedLamp} data-testid="button-switch-lamp">Switch</button>
-       </div>
-       </section>
-       </SettingsSection>
-
-     <SettingsSection id="prayer-schedule" number="01 · Time & place" title="Prayer schedule" defaultOpen>
-     <section className="panel" style={{ padding: 18 }}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}><label className="subtle" style={{ fontSize: 11, flex: 1 }}>Find a city<input className="input" placeholder="Search city" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void searchPlaces(); } }} data-testid="input-city-search" /></label><button className="btn btn-small" onClick={() => void searchPlaces()} disabled={placeLoading} data-testid="button-search-city">{placeLoading ? 'Searching' : 'Search'}</button></div>
-      {places.length > 0 && <div style={{ marginTop: 8, border: '1px solid hsl(var(--border))', borderRadius: 10, overflow: 'hidden' }}>{places.map((p, i) => <button key={`${p.name}-${i}`} className="btn btn-quiet" style={{ width: '100%', justifyContent: 'flex-start', borderRadius: 0, border: 0, borderBottom: '1px solid hsl(var(--border))' }} onClick={() => selectPlace(p)} data-testid={`button-place-${i}`}>{p.name}{p.country ? `, ${p.country}` : ''}</button>)}</div>}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 13, gap: 12 }}><div><div className="label">{draft.city || 'Location not set'}</div><div className="subtle" style={{ fontSize: 10, marginTop: 3 }}>{draft.latitude != null && draft.longitude != null ? `${draft.latitude.toFixed(3)}, ${draft.longitude.toFixed(3)}` : 'Use city search or device location'}</div></div><button className="btn btn-small" onClick={locate} data-testid="button-use-location"><LocateFixed size={14} />Use location</button></div>
-       <label className="subtle" style={{ display: 'block', fontSize: 11, marginTop: 15 }}>Calculation method<select className="select" value={draft.calculationMethod} onChange={(e) => setField('calculationMethod', Number(e.target.value))} data-testid="select-calculation-method">{Object.entries(methodNames).map(([key, value]) => <option value={key} key={key}>{value}</option>)}</select></label>
-       <label className="subtle" style={{ display: 'block', fontSize: 11, marginTop: 12 }}>Asr calculation<select className="select" value={draft.asrMethod} onChange={(e) => setField('asrMethod', Number(e.target.value) as 0 | 1)} data-testid="select-asr-method"><option value={0}>Standard · Shafi</option><option value={1}>Hanafi</option></select></label>
-     </section>
-     </SettingsSection>
-
-     <SettingsSection id="reminder-light" number="02 · Reminder light" title="Color demo mode">
-    <section className="panel" style={{ padding: '9px 18px' }}>
-      {Object.entries(colorNames).map(([key, name]) => <ColorField key={key} title={name} value={draft.colors[key]} onChange={(color) => updateColor(key, color)} />)}
-       <div className="palette-preview">
-         <span className="palette-preview-orb" aria-hidden="true" style={{ background: asHex((previewing ? previewColors : null)?.Fajr ?? draft.colors.Fajr) }} data-testid="status-color-preview-glow" />
-         <div style={{ minWidth: 0, flex: 1 }}>
-           <div className="label">Color demo mode</div>
-           <div className="subtle" style={{ fontSize: 10 }}>{previewing ? 'Local preview · lamp unchanged' : 'Preview colors here before saving'}</div>
-           {previewing && <div className="palette-swatches" style={{ marginTop: 7 }} data-testid="status-color-preview-swatches">{Object.entries(previewColors ?? draft.colors).filter(([key]) => colorNames[key]).map(([key, color]) => <span key={key} className="palette-swatch" title={colorNames[key]} style={{ background: asHex(color) }} />)}</div>}
-         </div>
-         <button className="btn btn-small" onClick={() => { setPreviewColors({ ...draft.colors }); setPreviewing(true); }} data-testid="button-preview-colors">Preview</button>
-         {previewing && <button className="btn btn-quiet btn-small" onClick={() => setPreviewing(false)} data-testid="button-close-color-preview">Close</button>}
-       </div>
-       <div style={{ padding: '12px 0 5px' }}>
-         <div className="label" style={{ marginBottom: 8 }}>Saved palettes</div>
-         {(draft.savedPalettes ?? []).length > 0 ? (draft.savedPalettes ?? []).map((palette) => <div className="palette-row" key={palette.id} data-testid={`row-palette-${palette.id}`}>
-           <div style={{ minWidth: 0, flex: 1 }}>
-             <div className="label">{palette.name}</div>
-             <div className="palette-swatches" style={{ marginTop: 6 }}>{Object.entries(palette.colors).filter(([key]) => colorNames[key]).map(([key, color]) => <span key={key} className="palette-swatch" title={colorNames[key]} style={{ background: asHex(color) }} />)}</div>
-           </div>
-           <div className="palette-actions">
-             <button className="btn btn-small" onClick={() => applyPalette(palette)} data-testid={`button-apply-palette-${palette.id}`}>Apply</button>
-             <button className="btn btn-quiet btn-small" onClick={() => deletePalette(palette)} disabled={save.isPending} aria-label={`Delete ${palette.name} palette`} data-testid={`button-delete-palette-${palette.id}`}>Delete</button>
-           </div>
-         </div>) : <div className="subtle" style={{ fontSize: 10, padding: '4px 0 9px' }} data-testid="empty-saved-palettes">No saved palettes</div>}
-         <div style={{ display: 'flex', gap: 8, marginTop: 9 }}>
-           <input className="input" value={paletteName} maxLength={40} onChange={(event) => setPaletteName(event.target.value)} aria-label="Palette name" placeholder="Name this palette" data-testid="input-palette-name" />
-           <button className="btn btn-small" onClick={savePalette} disabled={save.isPending || (draft.savedPalettes ?? []).length >= 12} data-testid="button-save-palette">{save.isPending ? 'Saving…' : 'Save palette'}</button>
-         </div>
-       </div>
-      <label className="subtle" style={{ display: 'block', fontSize: 11, padding: '12px 0 5px' }}>Urgency duration<select className="select" value={draft.warningMinutes} onChange={(e) => setField('warningMinutes', Number(e.target.value) as LampSettingsInput['warningMinutes'])} data-testid="select-urgency-duration">{[5, 10, 15, 30].map((n) => <option key={n} value={n}>{n} minutes before prayer</option>)}</select></label>
-      <button className="btn btn-quiet btn-small" style={{ marginTop: 10 }} onClick={resetCalmingDefaults} data-testid="button-reset-calming">Reset to calming defaults</button>
-     </section>
-     </SettingsSection>
-
-     <SettingsSection id="athkar" number="03 · Athkar" title="Reminder windows">
-    <WindowFields name="Morning athkar" value={draft.morningWindow} onChange={(next) => setField('morningWindow', next)} />
-    <WindowFields name="Evening athkar" value={draft.eveningWindow} onChange={(next) => setField('eveningWindow', next)} />
-     </SettingsSection>
-
-     <SettingsSection id="presets" number="04 · Everyday glow" title="Normal-light presets">
-    <section className="panel" style={{ padding: '6px 16px' }}>
-      {draft.normalPresets.slice(0, 5).map((preset, index) => <div key={`${index}-${preset.name}`} className="preset-editor">
-        <div className="preset-heading">
-          <input className="input" value={preset.name} maxLength={40} onChange={(e) => setPresetName(index, e.target.value)} aria-label={`Preset ${index + 1} name`} data-testid={`input-preset-name-${index + 1}`} />
-          <button className="btn btn-quiet btn-small" onClick={() => removePreset(index)} disabled={draft.normalPresets.length <= 1} aria-label={`Remove ${preset.name}`} data-testid={`button-remove-preset-${index + 1}`}>Remove</button>
-        </div>
-        <ColorField title={`${preset.name} color`} value={preset} onChange={(color) => setDraft((prev) => ({ ...prev, normalPresets: prev.normalPresets.map((item, i) => i === index ? { ...item, ...color } : item) }))} />
-      </div>)}
-      <button className="btn btn-small" onClick={addPreset} disabled={draft.normalPresets.length >= 5} style={{ margin: '12px 0' }} data-testid="button-add-preset">Add preset</button>
-     </section>
-     </SettingsSection>
-
-     <SettingsSection id="demo" number="05 · Lamp check" title="Lamp test mode" action={<button className="switch" role="switch" aria-checked={draft.demoMode} onClick={() => setField('demoMode', !draft.demoMode)} aria-label="Toggle lamp test mode" data-testid="switch-demo-mode"><span /></button>}>
-    {draft.demoMode && <section className="panel" style={{ padding: 18 }}>
-      <div className="subtle" style={{ fontSize: 11, marginBottom: 12 }}>Ring colors sync as you adjust them.</div>
-      {[{ color: draft.demoTop, ring: 2, title: 'Top ring' }, { color: draft.demoBottom, ring: 1, title: 'Bottom ring' }].map(({ color, ring, title }, index) => <div key={ring} className="demo-ring">
-        <ColorField title={`${title} · Ring ${ring}`} value={color} onChange={(c) => onDemoColor(index, c)} />
-        <button className="btn btn-small" style={{ marginTop: 7 }} onClick={() => previewRotation(ring as 1 | 2)} data-testid={`button-preview-rotation-${ring}`}><RotateCcw size={13} />Preview complete rotation</button>
-      </div>)}
-      <p className="subtle" style={{ fontSize: 10, marginBottom: 0 }}>Device state: {device ? `sync ${device.sync} · rings ${device.a1}/${device.a2}` : deviceQuery.isError ? 'Not available' : 'Checking…'}</p>
-     </section>}
-     </SettingsSection>
-
-     <SettingsSection id="preferences" number="06 · Preferences" title="Quiet details">
-    <section className="panel" style={{ padding: '4px 17px' }}>
-      <ToggleRow title="Completion history" detail="Keep a small record of completed reminders" checked={draft.historyEnabled} onChange={(checked) => setField('historyEnabled', checked)} testId="switch-history" />
-      <ToggleRow title="Countdown notifications" detail="On-screen timer and system banner" checked={draft.countdownEnabled} onChange={(checked) => void changeCountdown(checked)} testId="switch-countdown" />
-     </section>
-     </SettingsSection>
-     {draft.historyEnabled && <SettingsSection id="history" number="Recent" title="Completion history">
-      {historyQuery.isLoading ? <p className="subtle">Loading history…</p> : historyQuery.isError ? <p className="subtle">History is unavailable right now.</p> : historyQuery.data?.length ? historyQuery.data.map((entry) => <div className="history-row" key={entry.id}>
-        <div><div className="label">{entry.item}</div><div className="subtle history-meta">{new Date(entry.completedAt).toLocaleString()} · {entry.source}</div></div>
-        <button className="btn btn-quiet btn-small" onClick={() => undoHistory(entry)} disabled={undoEntry.isPending} aria-label={`Undo ${entry.item}`} data-testid={`button-undo-${entry.id}`}><RotateCcw size={13} />Undo</button>
-      </div>) : <p className="subtle">No completions recorded yet.</p>}
-     </SettingsSection>}
-
-    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20, gap: 8 }}>
-      <button className="btn btn-primary" onClick={saveSettings} disabled={save.isPending} data-testid="button-save-settings">{save.isPending ? 'Saving…' : 'Save settings'} <Check size={14} /></button>
-    </div>
-    {message && <Toast text={message} onClose={() => setMessage('')} />}
-    {save.isError && <ErrorNotice message="The settings were not saved." retry={saveSettings} />}
-   </section>;
-}
-
-function ToggleRow({ title, detail, checked, onChange, testId }: { title: string; detail: string; checked: boolean; onChange: (checked: boolean) => void; testId: string }) {
-  return <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '13px 0', borderBottom: '1px solid hsl(var(--border))' }}><div><div className="label">{title}</div><div className="subtle" style={{ fontSize: 10, marginTop: 3 }}>{detail}</div></div><button className="switch" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} aria-label={title} data-testid={testId}><span /></button></div>;
+    {node}
+  </Layout>;
 }
 
 function Tap() {
@@ -731,11 +1195,15 @@ function Tap() {
   const activeItems = useMemo(() => {
     if (!data) return [];
     const items = schedule.items;
-    const activePrayer = activePrayerName(items, now);
     const list: { item: string; category: 'prayer' | 'athkar' }[] = [];
-    if (activePrayer) list.push({ item: activePrayer, category: 'prayer' });
-    if (isAthkarWindowActive(data.morningWindow, items, now)) list.push({ item: 'Morning athkar', category: 'athkar' });
-    if (isAthkarWindowActive(data.eveningWindow, items, now)) list.push({ item: 'Evening athkar', category: 'athkar' });
+    if (data.prayerNotificationsEnabled ?? true) {
+      const activePrayer = activePrayerName(items, now);
+      if (activePrayer) list.push({ item: activePrayer, category: 'prayer' });
+    }
+    if (data.athkarNotificationsEnabled ?? true) {
+      if (isAthkarWindowActive(data.morningWindow, items, now)) list.push({ item: 'Morning athkar', category: 'athkar' });
+      if (isAthkarWindowActive(data.eveningWindow, items, now)) list.push({ item: 'Evening athkar', category: 'athkar' });
+    }
     return list;
   }, [data, schedule.items, now]);
   const choices = activeItems.filter((entry) => !historyQuery.data?.some((done) => done.item === entry.item && new Date(done.completedAt).toDateString() === now.toDateString()));
@@ -758,15 +1226,15 @@ function Tap() {
   return <Layout narrow>
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Link href="/" className="btn btn-small btn-quiet" aria-label="Back to companion" data-testid="link-tap-back"><ArrowLeft size={15} /></Link><span className="eyebrow">Quick completion</span></div>
     <div style={{ textAlign: 'center', padding: '42px 0 34px' }}><div className="lamp-ring" style={{ margin: '0 auto 24px', width: 124, height: 124 }}><div className="lamp-core" /></div><div className="eyebrow">{lastEntry ? 'Completion saved' : 'This moment'}</div><h1 className="page-title" style={{ marginTop: 9 }}>{lastEntry ? 'Logged!' : chosen?.item ?? 'No active reminder'}</h1>
-       <p className="subtle" style={{ maxWidth: 300, margin: '12px auto 0' }}>{lastEntry ? `Logged! ${lastEntry.item} completed at ${fmtTime(new Date(lastEntry.completedAt))}` : chosen ? 'Saving this active reminder now.' : 'There is no uncompleted prayer or athkar window right now.'}</p>
+      <p className="subtle" style={{ maxWidth: 300, margin: '12px auto 0' }}>{lastEntry ? `Logged! ${lastEntry.item} completed at ${fmtTime(new Date(lastEntry.completedAt))}` : chosen ? 'Saving this active reminder now.' : 'There is no uncompleted prayer or athkar window right now.'}</p>
     </div>
     {settingsQuery.isError && <ErrorNotice message="We couldn't load your current reminder." retry={() => settingsQuery.refetch()} />}
     {createEntry.isError && <ErrorNotice message="Your completion was not saved." retry={() => chosen && record(chosen)} />}
-     {activeItems.length > 1 && <section className="panel" style={{ padding: 15, marginBottom: 12 }}><div className="eyebrow" style={{ marginBottom: 5 }}>Also active</div><div className="subtle" style={{ fontSize: 10 }}>One tap completes prayer first. Each reminder is saved separately.</div>{choices.filter((option) => option.item !== lastEntry?.item).map((option) => <button className="btn reminder-choice" key={option.item} onClick={() => completeAnother(option)} disabled={undoMutation.isPending || createEntry.isPending} data-testid={`button-complete-additional-${option.item.toLowerCase().replaceAll(' ', '-')}`}>Complete {option.item}<ChevronRight size={14} /></button>)}</section>}
+    {activeItems.length > 1 && <section className="panel" style={{ padding: 15, marginBottom: 12 }}><div className="eyebrow" style={{ marginBottom: 5 }}>Also active</div><div className="subtle" style={{ fontSize: 10 }}>One tap completes prayer first. Each reminder is saved separately.</div>{choices.filter((option) => option.item !== lastEntry?.item).map((option) => <button className="btn reminder-choice" key={option.item} onClick={() => completeAnother(option)} disabled={undoMutation.isPending || createEntry.isPending} data-testid={`button-complete-additional-${option.item.toLowerCase().replaceAll(' ', '-')}`}>Complete {option.item}<ChevronRight size={14} /></button>)}</section>}
     {chosen && !lastEntry && <button className="btn btn-primary" style={{ width: '100%', minHeight: 52, fontSize: 13 }} onClick={() => record(chosen)} disabled={createEntry.isPending} data-testid="button-tap-complete">{createEntry.isPending ? 'Saving…' : 'Mark complete'}<Check size={16} /></button>}
     {lastEntry && <button className="btn" style={{ width: '100%', marginTop: 9 }} onClick={undo} disabled={undoMutation.isPending} data-testid="button-tap-undo"><RotateCcw size={14} />{undoMutation.isPending ? 'Undoing…' : 'Undo completion'}</button>}
-     {notice && <div className="subtle" role="status" style={{ textAlign: 'center', marginTop: 14 }} data-testid="status-tap-notice">{notice}</div>}
-    <div className="subtle" style={{ textAlign: 'center', fontSize: 10, marginTop: 27, display: 'flex', justifyContent: 'center', gap: 6, alignItems: 'center' }}><Clock3 size={12} />Quiet Lamp · {data?.city || 'Location not set'}</div>
+    {notice && <div className="subtle" role="status" style={{ textAlign: 'center', marginTop: 14 }} data-testid="status-tap-notice">{notice}</div>}
+    <div className="subtle" style={{ textAlign: 'center', fontSize: 10, marginTop: 27, display: 'flex', justifyContent: 'center', gap: 6, alignItems: 'center' }}><Clock3 size={12} />mishkah · {data?.city || 'Location not set'}</div>
   </Layout>;
 }
 
@@ -804,9 +1272,10 @@ function ConnectLamp() {
     connectLamp(lampId);
   };
   return <Layout narrow>
-    <div className="eyebrow">Quiet Lamp Companion</div>
-    <h1 className="page-title" style={{ marginTop: 8 }}>Connect Your Lamp</h1>
-    <p className="subtle" style={{ marginTop: 8 }}>Enter the Lamp ID to open its companion.</p>
+    <img src={`${import.meta.env.BASE_URL}mishkah-logo.png`} alt="mishkah" className="connect-logo-img" />
+    <div className="eyebrow" style={{ textAlign: 'center' }}>mishkah companion</div>
+    <h1 className="page-title" style={{ marginTop: 8, textAlign: 'center' }}>Connect Your Lamp</h1>
+    <p className="subtle" style={{ marginTop: 8, textAlign: 'center' }}>Enter the Lamp ID to open its companion.</p>
     <form className="panel" style={{ padding: 18, marginTop: 22 }} onSubmit={submit}>
       <label className="subtle" style={{ display: 'block', fontSize: 11 }}>Lamp ID
         <input className="input" value={value} onChange={(event) => { setValue(event.target.value); setError(''); }} maxLength={64} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus data-testid="input-connect-lamp-id" />

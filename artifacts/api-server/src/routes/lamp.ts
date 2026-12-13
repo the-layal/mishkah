@@ -32,6 +32,8 @@ const defaultSettings = {
   asrMethod: 0,
   timezone: null,
   warningMinutes: 5,
+  prayerNotificationsEnabled: true,
+  athkarNotificationsEnabled: true,
   historyEnabled: true,
   countdownEnabled: false,
   demoMode: false,
@@ -223,21 +225,23 @@ async function activeWindows(
   const prayerStarts = prayerNames.map((name) => parseTime(timings[name] ?? ""));
   const sunrise = parseTime(timings.Sunrise ?? "");
   const windows: ActiveWindow[] = [];
-  prayerNames.forEach((name, index) => {
-    const start = prayerStarts[index];
-    const end =
-      name === "Fajr"
-        ? sunrise
-        : prayerStarts[(index + 1) % prayerStarts.length];
-    if (containsMinute(start, end, minute)) {
-      windows.push({
-        item: name,
-        category: "prayer",
-        colorKey: name,
-        endMinute: end,
-      });
-    }
-  });
+  if (settings.prayerNotificationsEnabled) {
+    prayerNames.forEach((name, index) => {
+      const start = prayerStarts[index];
+      const end =
+        name === "Fajr"
+          ? sunrise
+          : prayerStarts[(index + 1) % prayerStarts.length];
+      if (containsMinute(start, end, minute)) {
+        windows.push({
+          item: name,
+          category: "prayer",
+          colorKey: name,
+          endMinute: end,
+        });
+      }
+    });
+  }
   const anchorMinute = (anchor: string) =>
     anchor === "Sunrise"
       ? sunrise
@@ -246,26 +250,28 @@ async function activeWindows(
     { item: "Morning athkar", colorKey: "morningAthkar", config: settings.morningWindow },
     { item: "Evening athkar", colorKey: "eveningAthkar", config: settings.eveningWindow },
   ];
-  athkarWindows.forEach(({ item, colorKey, config }) => {
-    const start =
-      config.mode === "clock"
-        ? parseTime(config.startTime)
-        : anchorMinute(config.startAnchor) + config.startOffset;
-    const end =
-      config.mode === "clock"
-        ? parseTime(config.endTime)
-        : anchorMinute(config.endAnchor) + config.endOffset;
-    const normalizedStart = ((start % 1440) + 1440) % 1440;
-    const normalizedEnd = ((end % 1440) + 1440) % 1440;
-    if (containsMinute(normalizedStart, normalizedEnd, minute)) {
-      windows.push({
-        item,
-        category: "athkar",
-        colorKey,
-        endMinute: normalizedEnd,
-      });
-    }
-  });
+  if (settings.athkarNotificationsEnabled) {
+    athkarWindows.forEach(({ item, colorKey, config }) => {
+      const start =
+        config.mode === "clock"
+          ? parseTime(config.startTime)
+          : anchorMinute(config.startAnchor) + config.startOffset;
+      const end =
+        config.mode === "clock"
+          ? parseTime(config.endTime)
+          : anchorMinute(config.endAnchor) + config.endOffset;
+      const normalizedStart = ((start % 1440) + 1440) % 1440;
+      const normalizedEnd = ((end % 1440) + 1440) % 1440;
+      if (containsMinute(normalizedStart, normalizedEnd, minute)) {
+        windows.push({
+          item,
+          category: "athkar",
+          colorKey,
+          endMinute: normalizedEnd,
+        });
+      }
+    });
+  }
   return { windows, timezone, minute };
 }
 
