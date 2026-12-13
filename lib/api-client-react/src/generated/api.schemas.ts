@@ -113,9 +113,10 @@ export type LampSettingsWarningMinutes = typeof LampSettingsWarningMinutes[keyof
 
 
 export const LampSettingsWarningMinutes = {
-  NUMBER_5: 5,
-  NUMBER_10: 10,
+  NUMBER_0: 0,
   NUMBER_15: 15,
+  NUMBER_20: 20,
+  NUMBER_25: 25,
   NUMBER_30: 30,
 } as const;
 
@@ -176,9 +177,10 @@ export type LampSettingsInputWarningMinutes = typeof LampSettingsInputWarningMin
 
 
 export const LampSettingsInputWarningMinutes = {
-  NUMBER_5: 5,
-  NUMBER_10: 10,
+  NUMBER_0: 0,
   NUMBER_15: 15,
+  NUMBER_20: 20,
+  NUMBER_25: 25,
   NUMBER_30: 30,
 } as const;
 

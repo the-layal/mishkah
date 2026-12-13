@@ -664,7 +664,7 @@ function Home() {
     setSelectedLight(null);
     persistSettings({
       ...toSettingsInput(data),
-      warningMinutes: 5,
+      warningMinutes: 15,
       colors: { ...calmingColors },
       normalPresets: defaultPresets.map((p) => ({ ...p })),
     }, 'Calming defaults restored');
@@ -712,6 +712,69 @@ function Home() {
   const heroColor: RgbColor = previewEnabled
     ? (selectedLight ? editingColor : (data.demoTop ?? presets[safePresetIndex]))
     : (programmedReminderColor ?? (selectedLight?.kind === 'preset' ? editingColor : presets[safePresetIndex]));
+  const colorEditor = selectedLight && <div className="color-editor" data-testid="panel-color-editor">
+    <div className="color-editor-head">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+        <span className="color-editor-swatch" style={{ background: asHex(editingColor) }} />
+        <div style={{ minWidth: 0 }}>
+          <div className="label" data-testid="text-editor-label">{selectedLabel}</div>
+          <div className="subtle" style={{ fontSize: 10 }}>{selectedPurpose} · <span className="mono">{editingColor.r}, {editingColor.g}, {editingColor.b}</span></div>
+        </div>
+      </div>
+      <button type="button" className="btn btn-quiet btn-small" style={{ padding: '0 6px', minHeight: 28 }} aria-label="Close color editor" onClick={() => setSelectedLight(null)} data-testid="button-close-color-editor">
+        <X size={14} />
+      </button>
+    </div>
+
+    {selectedLight.kind === 'preset' && <label className="subtle" style={{ display: 'block', fontSize: 11, marginBottom: 11 }}>
+      Mode name
+      <input
+        className="input"
+        style={{ minHeight: 36, marginTop: 4 }}
+        maxLength={40}
+        value={editingPresetName}
+        onChange={(e) => setEditingPresetName(e.target.value)}
+        data-testid="input-light-mode-name"
+      />
+    </label>}
+
+    <div className="rgb-sliders">
+      {(['r', 'g', 'b'] as const).map((channel) => <label key={channel} className="rgb-slider-row">
+        <span>{channel.toUpperCase()}</span>
+        <input
+          type="range"
+          min="0"
+          max="255"
+          value={editingColor[channel]}
+          onChange={(e) => onRgbSliderChange(channel, Number(e.target.value))}
+          aria-label={`${selectedLabel} ${channel.toUpperCase()} value`}
+          data-testid={`slider-rgb-${channel}`}
+        />
+        <output>{editingColor[channel]}</output>
+      </label>)}
+    </div>
+
+    <div className="color-editor-actions">
+      {selectedLight.kind === 'preset' && presets.length > 1 ? <button
+        type="button"
+        className="btn btn-quiet btn-small"
+        onClick={removeSelectedPreset}
+        disabled={save.isPending}
+        data-testid="button-remove-light-mode"
+      >
+        <Trash2 size={13} />Remove
+      </button> : <span />}
+      <button
+        type="button"
+        className="btn btn-primary btn-small"
+        onClick={saveSelectedColor}
+        disabled={save.isPending}
+        data-testid="button-save-color"
+      >
+        {save.isPending ? 'Saving…' : 'Save color'} <Check size={13} />
+      </button>
+    </div>
+  </div>;
 
   return <Layout>
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start' }}>
@@ -760,6 +823,30 @@ function Home() {
         <div className="lamp-core" style={{ background: asHex(heroColor) }} />
       </div>
     </section>
+
+    <section className="panel" style={{ marginTop: 16, padding: '20px 22px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+      <div>
+        <div className="eyebrow">When you’re ready</div>
+        <div className="label" style={{ marginTop: 5 }}>{primaryActive?.item ?? 'Nothing waiting right now'}</div>
+        <div className="subtle" style={{ fontSize: 11, marginTop: 4 }}>
+          {activeCount > 1 ? 'One tap completes prayer first; other active reminders stay here.' : primaryActive ? 'Mark this moment complete' : 'The next reminder will appear here.'}
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {activeChoices.map((entry, index) => <button
+          key={entry.item}
+          className={`btn ${index === 0 ? 'btn-primary' : ''}`}
+          disabled={createEntry.isPending}
+          onClick={() => completeItem(entry.item, entry.category)}
+          data-testid={`button-complete-${entry.item.toLowerCase().replaceAll(' ', '-')}`}
+        >
+          {createEntry.isPending ? 'Saving…' : index === 0 ? `Complete ${entry.item}` : `Also complete ${entry.item}`} {index === 0 && <Check size={15} />}
+        </button>)}
+        <Link href="/tap" className="btn btn-small" data-testid="link-fast-tap">Quick tap <ChevronRight size={14} /></Link>
+      </div>
+    </section>
+
+    {createEntry.isError && <ErrorNotice message="We couldn't save that completion." retry={() => primaryActive && completeItem(primaryActive.item, primaryActive.category)} />}
 
     <div className="dashboard-grid" style={{ marginTop: 16 }}>
       {/* Card 1: Prayer times + embedded Prayer schedule settings */}
@@ -925,6 +1012,7 @@ function Home() {
               </button>;
             })}
           </div>
+          {selectedLight?.kind === 'color' && prayerNames.includes(selectedLight.key) && colorEditor}
         </div>
 
         {/* Group 2: Athkar lights */}
@@ -960,6 +1048,7 @@ function Home() {
               </button>;
             })}
           </div>
+          {selectedLight?.kind === 'color' && ['morningAthkar', 'eveningAthkar'].includes(selectedLight.key) && colorEditor}
         </div>
 
         {/* Group 3: Light mode presets (up to 5) */}
@@ -993,6 +1082,7 @@ function Home() {
               <Plus size={13} />Add mode
             </button>}
           </div>
+          {selectedLight?.kind === 'preset' && colorEditor}
         </div>
 
         {/* Group 4: Status lights */}
@@ -1011,6 +1101,8 @@ function Home() {
                 type="button"
                 key={key}
                 className={`light-pill ${isSelected ? 'is-selected' : ''}`}
+                style={key === 'alert' && data.warningMinutes === 0 ? { opacity: 0.42 } : undefined}
+                title={key === 'alert' && data.warningMinutes === 0 ? 'Urgency is off' : undefined}
                 onClick={() => selectColorButton({ kind: 'color', key, label, purpose }, color)}
                 data-testid={`button-light-${key}`}
               >
@@ -1019,72 +1111,8 @@ function Home() {
               </button>;
             })}
           </div>
+          {selectedLight?.kind === 'color' && ['alert', 'done'].includes(selectedLight.key) && colorEditor}
         </div>
-
-        {/* Inline RGB slider editor when any color button is selected */}
-        {selectedLight && <div className="color-editor" data-testid="panel-color-editor">
-          <div className="color-editor-head">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-              <span className="color-editor-swatch" style={{ background: asHex(editingColor) }} />
-              <div style={{ minWidth: 0 }}>
-                <div className="label" data-testid="text-editor-label">{selectedLabel}</div>
-                <div className="subtle" style={{ fontSize: 10 }}>{selectedPurpose} · <span className="mono">{editingColor.r}, {editingColor.g}, {editingColor.b}</span></div>
-              </div>
-            </div>
-            <button type="button" className="btn btn-quiet btn-small" style={{ padding: '0 6px', minHeight: 28 }} aria-label="Close color editor" onClick={() => setSelectedLight(null)} data-testid="button-close-color-editor">
-              <X size={14} />
-            </button>
-          </div>
-
-          {selectedLight.kind === 'preset' && <label className="subtle" style={{ display: 'block', fontSize: 11, marginBottom: 11 }}>
-            Mode name
-            <input
-              className="input"
-              style={{ minHeight: 36, marginTop: 4 }}
-              maxLength={40}
-              value={editingPresetName}
-              onChange={(e) => setEditingPresetName(e.target.value)}
-              data-testid="input-light-mode-name"
-            />
-          </label>}
-
-          <div className="rgb-sliders">
-            {(['r', 'g', 'b'] as const).map((channel) => <label key={channel} className="rgb-slider-row">
-              <span>{channel.toUpperCase()}</span>
-              <input
-                type="range"
-                min="0"
-                max="255"
-                value={editingColor[channel]}
-                onChange={(e) => onRgbSliderChange(channel, Number(e.target.value))}
-                aria-label={`${selectedLabel} ${channel.toUpperCase()} value`}
-                data-testid={`slider-rgb-${channel}`}
-              />
-              <output>{editingColor[channel]}</output>
-            </label>)}
-          </div>
-
-          <div className="color-editor-actions">
-            {selectedLight.kind === 'preset' && presets.length > 1 ? <button
-              type="button"
-              className="btn btn-quiet btn-small"
-              onClick={removeSelectedPreset}
-              disabled={save.isPending}
-              data-testid="button-remove-light-mode"
-            >
-              <Trash2 size={13} />Remove
-            </button> : <span />}
-            <button
-              type="button"
-              className="btn btn-primary btn-small"
-              onClick={saveSelectedColor}
-              disabled={save.isPending}
-              data-testid="button-save-color"
-            >
-              {save.isPending ? 'Saving…' : 'Save color'} <Check size={13} />
-            </button>
-          </div>
-        </div>}
 
         {/* Compact urgency & reset footer inside Lamp card */}
         <div className="rule" style={{ margin: '16px 0 12px' }} />
@@ -1098,7 +1126,8 @@ function Home() {
               onChange={(e) => persistSettings({ ...toSettingsInput(data), warningMinutes: Number(e.target.value) as LampSettingsInput['warningMinutes'] }, 'Urgency duration updated')}
               data-testid="select-urgency-duration"
             >
-              {[5, 10, 15, 30].map((n) => <option key={n} value={n}>{n} min before</option>)}
+              <option value={0}>Turn off urgency</option>
+              {[15, 20, 25, 30].map((n) => <option key={n} value={n}>{n} min before</option>)}
             </select>
           </label>
           <button type="button" className="btn btn-quiet btn-small" onClick={resetCalmingDefaults} disabled={save.isPending} data-testid="button-reset-calming">
@@ -1107,31 +1136,6 @@ function Home() {
         </div>
       </section>
     </div>
-
-    {/* Row 2: Active completion card */}
-    <section className="panel" style={{ marginTop: 16, padding: '20px 22px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-      <div>
-        <div className="eyebrow">When you’re ready</div>
-        <div className="label" style={{ marginTop: 5 }}>{primaryActive?.item ?? 'Nothing waiting right now'}</div>
-        <div className="subtle" style={{ fontSize: 11, marginTop: 4 }}>
-          {activeCount > 1 ? 'One tap completes prayer first; other active reminders stay here.' : primaryActive ? 'Mark this moment complete' : 'The next reminder will appear here.'}
-        </div>
-      </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {activeChoices.map((entry, index) => <button
-          key={entry.item}
-          className={`btn ${index === 0 ? 'btn-primary' : ''}`}
-          disabled={createEntry.isPending}
-          onClick={() => completeItem(entry.item, entry.category)}
-          data-testid={`button-complete-${entry.item.toLowerCase().replaceAll(' ', '-')}`}
-        >
-          {createEntry.isPending ? 'Saving…' : index === 0 ? `Complete ${entry.item}` : `Also complete ${entry.item}`} {index === 0 && <Check size={15} />}
-        </button>)}
-        <Link href="/tap" className="btn btn-small" data-testid="link-fast-tap">Quick tap <ChevronRight size={14} /></Link>
-      </div>
-    </section>
-
-    {createEntry.isError && <ErrorNotice message="We couldn't save that completion." retry={() => primaryActive && completeItem(primaryActive.item, primaryActive.category)} />}
 
     {/* Row 3: Remaining settings in matching cards */}
     <div className="cards-grid" style={{ marginTop: 16 }}>

@@ -31,7 +31,7 @@ const defaultSettings = {
   calculationMethod: 2,
   asrMethod: 0,
   timezone: null,
-  warningMinutes: 5,
+  warningMinutes: 15,
   prayerNotificationsEnabled: true,
   athkarNotificationsEnabled: true,
   historyEnabled: true,
@@ -122,6 +122,9 @@ async function readSettings(lampId: string): Promise<Settings> {
   return GetLampSettingsResponse.parse({
     ...defaultSettings,
     ...selectedRow.settings,
+    warningMinutes: [0, 15, 20, 25, 30].includes(Number(selectedRow.settings.warningMinutes))
+      ? Number(selectedRow.settings.warningMinutes)
+      : 15,
     colors: {
       ...defaultSettings.colors,
       ...(selectedRow.settings.colors as Record<string, unknown> | undefined),

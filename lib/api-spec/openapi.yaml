@@ -223,7 +223,7 @@ components:
         calculationMethod: { type: integer }
         asrMethod: { type: integer, enum: [0, 1] }
         timezone: { type: ["string", "null"] }
-        warningMinutes: { type: integer, enum: [5, 10, 15, 30] }
+        warningMinutes: { type: integer, enum: [0, 15, 20, 25, 30] }
         prayerNotificationsEnabled: { type: boolean }
         athkarNotificationsEnabled: { type: boolean }
         historyEnabled: { type: boolean }
@@ -258,7 +258,7 @@ components:
         calculationMethod: { type: integer }
         asrMethod: { type: integer, enum: [0, 1] }
         timezone: { type: ["string", "null"] }
-        warningMinutes: { type: integer, enum: [5, 10, 15, 30] }
+        warningMinutes: { type: integer, enum: [0, 15, 20, 25, 30] }
         prayerNotificationsEnabled: { type: boolean }
         athkarNotificationsEnabled: { type: boolean }
         historyEnabled: { type: boolean }
