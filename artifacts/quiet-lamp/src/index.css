@@ -254,8 +254,8 @@
 .pulse { animation: pulse 2.8s ease-in-out infinite; }
 
 .verse-card { margin-top: 20px; padding: 22px 24px; }
+.verse-arabic { margin: 17px 0 15px; color: hsl(var(--foreground)); font-family: 'Noto Naskh Arabic', 'Amiri', serif; font-size: 23px; font-weight: 500; line-height: 2.15; text-align: right; letter-spacing: 0; }
 .verse-text { margin: 13px 0 11px; color: hsl(var(--foreground)); font-size: 14px; line-height: 1.9; letter-spacing: 0; }
-.verse-highlight { border-radius: 4px; background: hsl(var(--accent) / .42); color: inherit; padding: .06em .14em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .verse-attribution { font-size: 10px; }
 
 .preview-badge {
@@ -289,6 +289,7 @@
   .countdown-strip { font-size: 10px; }
   .hero-panel { grid-template-columns: minmax(0, 1fr) 112px; gap: 10px; padding: 20px 18px !important; }
   .hero-panel .lamp-ring { width: 108px; height: 108px; }
+  .verse-arabic { font-size: 21px; line-height: 2.1; }
   .verse-card { padding: 18px; }
 }
 @media(prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
