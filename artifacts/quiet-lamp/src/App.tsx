@@ -19,7 +19,7 @@ import {
   getHealthCheckQueryKey,
 } from '@workspace/api-client-react';
 import type { AthkarWindow, DeviceState, LampHistoryEntry, LampSettings, LampSettingsInput, RgbColor } from '@workspace/api-client-react';
-import { ArrowLeft, Check, ChevronRight, Clock3, LocateFixed, RotateCcw, Settings2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Clock3, LocateFixed, RotateCcw, Settings2 } from 'lucide-react';
 
 const queryClient = new QueryClient();
 const lampStorageKey = 'quiet-lamp-device-id';
@@ -424,6 +424,21 @@ function WindowFields({ name, value, onChange }: { name: string; value: AthkarWi
   </div>;
 }
 
+function SettingsSection({ id, number, title, children, action }: { id: string; number: string; title: string; children: ReactNode; action?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const contentId = `settings-content-${id}`;
+  return <section className="settings-section">
+    <div className="section-head settings-section-head">
+      <button type="button" className="settings-section-toggle" aria-expanded={open} aria-controls={contentId} onClick={() => setOpen((value) => !value)} data-testid={`toggle-section-${id}`}>
+        <span><span className="eyebrow">{number}</span><span className="label settings-section-title">{title}</span></span>
+        <ChevronDown size={16} className={`settings-section-chevron ${open ? 'is-open' : ''}`} aria-hidden="true" />
+      </button>
+      {action}
+    </div>
+    <div id={contentId} className="settings-section-content" hidden={!open}>{children}</div>
+  </section>;
+}
+
 function Settings() {
   const client = useQueryClient();
   const { lampId, connectLamp } = useLampScope();
@@ -548,8 +563,8 @@ function Settings() {
   return <Layout narrow>
        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}><div><div className="eyebrow">Quiet Lamp · {selectedLamp}</div><h1 className="page-title">Settings</h1><p className="subtle" style={{ marginTop: 7 }}>A few small choices for your companion.</p></div><Link href="/" className="btn btn-small" data-testid="link-back-home"><ArrowLeft size={14} />Done</Link></div>
 
-     <div className="section-head"><div><div className="eyebrow">00 · Device</div><div className="label" style={{ marginTop: 4 }}>Switch lamp</div></div></div>
-     <section className="panel" style={{ padding: 18 }}>
+       <SettingsSection id="device" number="00 · Device" title="Switch lamp">
+       <section className="panel" style={{ padding: 18 }}>
        <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}>
          <label className="subtle" style={{ fontSize: 11, flex: 1 }}>Lamp ID<input className="input" value={nextLampId} onChange={(event) => setNextLampId(event.target.value)} maxLength={64} autoCapitalize="none" autoCorrect="off" spellCheck={false} data-testid="input-switch-lamp-id" /></label>
          <button className="btn btn-small" onClick={() => {
@@ -559,28 +574,32 @@ function Settings() {
            setMessage(`Switched to ${next}`);
          }} disabled={nextLampId.trim() === selectedLamp} data-testid="button-switch-lamp">Switch</button>
        </div>
-     </section>
+       </section>
+       </SettingsSection>
 
-    <div className="section-head"><div><div className="eyebrow">01 · Time & place</div><div className="label" style={{ marginTop: 4 }}>Prayer schedule</div></div></div>
+     <SettingsSection id="prayer-schedule" number="01 · Time & place" title="Prayer schedule">
      <section className="panel" style={{ padding: 18 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'end' }}><label className="subtle" style={{ fontSize: 11, flex: 1 }}>Find a city<input className="input" placeholder="Search city" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void searchPlaces(); } }} data-testid="input-city-search" /></label><button className="btn btn-small" onClick={() => void searchPlaces()} disabled={placeLoading} data-testid="button-search-city">{placeLoading ? 'Searching' : 'Search'}</button></div>
       {places.length > 0 && <div style={{ marginTop: 8, border: '1px solid hsl(var(--border))', borderRadius: 10, overflow: 'hidden' }}>{places.map((p, i) => <button key={`${p.name}-${i}`} className="btn btn-quiet" style={{ width: '100%', justifyContent: 'flex-start', borderRadius: 0, border: 0, borderBottom: '1px solid hsl(var(--border))' }} onClick={() => selectPlace(p)} data-testid={`button-place-${i}`}>{p.name}{p.country ? `, ${p.country}` : ''}</button>)}</div>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 13, gap: 12 }}><div><div className="label">{draft.city || 'Location not set'}</div><div className="subtle" style={{ fontSize: 10, marginTop: 3 }}>{draft.latitude != null && draft.longitude != null ? `${draft.latitude.toFixed(3)}, ${draft.longitude.toFixed(3)}` : 'Use city search or device location'}</div></div><button className="btn btn-small" onClick={locate} data-testid="button-use-location"><LocateFixed size={14} />Use location</button></div>
       <label className="subtle" style={{ display: 'block', fontSize: 11, marginTop: 15 }}>Calculation method<select className="select" value={draft.calculationMethod} onChange={(e) => setField('calculationMethod', Number(e.target.value))} data-testid="select-calculation-method">{Object.entries(methodNames).map(([key, value]) => <option value={key} key={key}>{value}</option>)}</select></label>
-    </section>
+     </section>
+     </SettingsSection>
 
-    <div className="section-head"><div><div className="eyebrow">02 · Reminder light</div><div className="label" style={{ marginTop: 4 }}>Colors</div></div></div>
+     <SettingsSection id="reminder-light" number="02 · Reminder light" title="Colors">
     <section className="panel" style={{ padding: '9px 18px' }}>
       {Object.entries(colorNames).map(([key, name]) => <ColorField key={key} title={name} value={draft.colors[key]} onChange={(color) => updateColor(key, color)} />)}
       <label className="subtle" style={{ display: 'block', fontSize: 11, padding: '12px 0 5px' }}>Urgency duration<select className="select" value={draft.warningMinutes} onChange={(e) => setField('warningMinutes', Number(e.target.value) as LampSettingsInput['warningMinutes'])} data-testid="select-urgency-duration">{[5, 10, 15, 30].map((n) => <option key={n} value={n}>{n} minutes before prayer</option>)}</select></label>
       <button className="btn btn-quiet btn-small" style={{ marginTop: 10 }} onClick={resetCalmingDefaults} data-testid="button-reset-calming">Reset to calming defaults</button>
-    </section>
+     </section>
+     </SettingsSection>
 
-    <div className="section-head"><div><div className="eyebrow">03 · Athkar</div><div className="label" style={{ marginTop: 4 }}>Reminder windows</div></div></div>
+     <SettingsSection id="athkar" number="03 · Athkar" title="Reminder windows">
     <WindowFields name="Morning athkar" value={draft.morningWindow} onChange={(next) => setField('morningWindow', next)} />
     <WindowFields name="Evening athkar" value={draft.eveningWindow} onChange={(next) => setField('eveningWindow', next)} />
+     </SettingsSection>
 
-    <div className="section-head"><div><div className="eyebrow">04 · Everyday glow</div><div className="label" style={{ marginTop: 4 }}>Normal-light presets</div></div></div>
+     <SettingsSection id="presets" number="04 · Everyday glow" title="Normal-light presets">
     <section className="panel" style={{ padding: '6px 16px' }}>
       {draft.normalPresets.slice(0, 5).map((preset, index) => <div key={`${index}-${preset.name}`} className="preset-editor">
         <div className="preset-heading">
@@ -590,9 +609,10 @@ function Settings() {
         <ColorField title={`${preset.name} color`} value={preset} onChange={(color) => setDraft((prev) => ({ ...prev, normalPresets: prev.normalPresets.map((item, i) => i === index ? { ...item, ...color } : item) }))} />
       </div>)}
       <button className="btn btn-small" onClick={addPreset} disabled={draft.normalPresets.length >= 5} style={{ margin: '12px 0' }} data-testid="button-add-preset">Add preset</button>
-    </section>
+     </section>
+     </SettingsSection>
 
-    <div className="section-head"><div><div className="eyebrow">05 · Lamp check</div><div className="label" style={{ marginTop: 4 }}>Demo mode</div></div><button className="switch" role="switch" aria-checked={draft.demoMode} onClick={() => setField('demoMode', !draft.demoMode)} aria-label="Toggle demo mode" data-testid="switch-demo-mode"><span /></button></div>
+     <SettingsSection id="demo" number="05 · Lamp check" title="Demo mode" action={<button className="switch" role="switch" aria-checked={draft.demoMode} onClick={() => setField('demoMode', !draft.demoMode)} aria-label="Toggle demo mode" data-testid="switch-demo-mode"><span /></button>}>
     {draft.demoMode && <section className="panel" style={{ padding: 18 }}>
       <div className="subtle" style={{ fontSize: 11, marginBottom: 12 }}>Ring colors sync as you adjust them.</div>
       {[{ color: draft.demoTop, ring: 2, title: 'Top ring' }, { color: draft.demoBottom, ring: 1, title: 'Bottom ring' }].map(({ color, ring, title }, index) => <div key={ring} className="demo-ring">
@@ -600,27 +620,29 @@ function Settings() {
         <button className="btn btn-small" style={{ marginTop: 7 }} onClick={() => previewRotation(ring as 1 | 2)} data-testid={`button-preview-rotation-${ring}`}><RotateCcw size={13} />Preview complete rotation</button>
       </div>)}
       <p className="subtle" style={{ fontSize: 10, marginBottom: 0 }}>Device state: {device ? `sync ${device.sync} · rings ${device.a1}/${device.a2}` : deviceQuery.isError ? 'Not available' : 'Checking…'}</p>
-    </section>}
+     </section>}
+     </SettingsSection>
 
-    <div className="section-head"><div><div className="eyebrow">06 · Preferences</div><div className="label" style={{ marginTop: 4 }}>Quiet details</div></div></div>
+     <SettingsSection id="preferences" number="06 · Preferences" title="Quiet details">
     <section className="panel" style={{ padding: '4px 17px' }}>
       <ToggleRow title="Completion history" detail="Keep a small record of completed reminders" checked={draft.historyEnabled} onChange={(checked) => setField('historyEnabled', checked)} testId="switch-history" />
       <ToggleRow title="Countdown notifications" detail="On-screen timer and system banner" checked={draft.countdownEnabled} onChange={(checked) => void changeCountdown(checked)} testId="switch-countdown" />
-    </section>
-    {draft.historyEnabled && <section className="history-list">
-      <div className="section-head" style={{ marginTop: 22 }}><div><div className="eyebrow">Recent</div><div className="label" style={{ marginTop: 4 }}>Completion history</div></div></div>
+     </section>
+     </SettingsSection>
+     {draft.historyEnabled && <SettingsSection id="history" number="Recent" title="Completion history">
       {historyQuery.isLoading ? <p className="subtle">Loading history…</p> : historyQuery.isError ? <p className="subtle">History is unavailable right now.</p> : historyQuery.data?.length ? historyQuery.data.map((entry) => <div className="history-row" key={entry.id}>
         <div><div className="label">{entry.item}</div><div className="subtle history-meta">{new Date(entry.completedAt).toLocaleString()} · {entry.source}</div></div>
         <button className="btn btn-quiet btn-small" onClick={() => undoHistory(entry)} disabled={undoEntry.isPending} aria-label={`Undo ${entry.item}`} data-testid={`button-undo-${entry.id}`}><RotateCcw size={13} />Undo</button>
       </div>) : <p className="subtle">No completions recorded yet.</p>}
-    </section>}
+     </SettingsSection>}
 
-    <div className="section-head"><div><div className="eyebrow">07 · Tap to complete</div><div className="label" style={{ marginTop: 4 }}>NFC setup URL</div></div></div>
+     <SettingsSection id="nfc" number="07 · Tap to complete" title="NFC setup URL">
     <section className="panel" style={{ padding: 18 }}>
       <div className="subtle" style={{ fontSize: 11, marginBottom: 8 }}>Write this address to an NFC tag or keychain.</div>
        <div style={{ display: 'flex', gap: 8 }}><input readOnly className="input mono" value={`${window.location.origin}/tap?lamp=${encodeURIComponent(selectedLamp)}`} aria-label="NFC setup URL" data-testid="input-nfc-url" /><button className="btn btn-small" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/tap?lamp=${encodeURIComponent(selectedLamp)}`); setMessage('NFC URL copied'); }} data-testid="button-copy-nfc">Copy</button></div>
       <Link href="/tap" className="subtle" style={{ display: 'inline-block', fontSize: 11, marginTop: 10 }} data-testid="link-open-tap">Open fast completion page <ChevronRight size={12} style={{ verticalAlign: 'middle' }} /></Link>
-    </section>
+     </section>
+     </SettingsSection>
     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20, gap: 8 }}>
       <button className="btn btn-primary" onClick={saveSettings} disabled={save.isPending} data-testid="button-save-settings">{save.isPending ? 'Saving…' : 'Save settings'} <Check size={14} /></button>
     </div>
