@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "I3hbQCrvhDWYufCohFBuA"
+uri = "file://artifacts/quiet-lamp/public/mishkah-icon-512.png"
+type = "image"
+title = "mishkah install icon"
+description = "512 × 512 square app icon with the Mishkah lantern mark centered on the matching parchment background."
+logical_id = "bd805d44-9371-41bc-a9b2-791b9571d2e1"
+content_hash = "sha256:6ad5804cb251e2acc86ecf06986c68ae1fd45c3d0f8015f11790096f59ec7214"
+size = 114576
+mtime_ms = 1797201823338
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:724738b0-3059-4107-a310-c0bb6fee1e62/bd805d44-9371-41bc-a9b2-791b9571d2e1/2bf3be3c-4140-4ce4-8487-f78c448d8c8d"
+storage_version_token = "1797201889432014"
+content_type = "image/png"
