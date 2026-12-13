@@ -305,7 +305,7 @@ function Home() {
     });
   };
   if (settingsQuery.isLoading) return <LoadingPage />;
-  if (settingsQuery.isError || !data) return <Layout><div className="eyebrow">Quiet Lamp Companion</div><h1 className="page-title">A softer way to keep time.</h1><ErrorNotice message="Your lamp settings could not be loaded." retry={() => settingsQuery.refetch()} /></Layout>;
+  if (!data) return <Layout><div className="eyebrow">Quiet Lamp Companion</div><h1 className="page-title">A softer way to keep time.</h1><ErrorNotice message="Your lamp settings could not be loaded." retry={() => settingsQuery.refetch()} /></Layout>;
 
   const lampOnline = health.data?.status === 'ok' || health.data?.status === 'healthy';
   const activeCount = activeChoices.length;
@@ -558,7 +558,7 @@ function Settings() {
     setPlaces([]); setSearch(''); setMessage(`${place.name} selected`);
   };
   if (settingsQuery.isLoading) return <LoadingPage />;
-  if (settingsQuery.isError || !stored) return <Layout narrow><div className="eyebrow">Settings</div><h1 className="page-title">Make it yours.</h1><ErrorNotice message="Settings couldn't be loaded." retry={() => settingsQuery.refetch()} /></Layout>;
+  if (!stored) return <Layout narrow><div className="eyebrow">Settings</div><h1 className="page-title">Make it yours.</h1><ErrorNotice message="Settings couldn't be loaded." retry={() => settingsQuery.refetch()} /></Layout>;
   const device = deviceQuery.data;
   return <Layout narrow>
        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}><div><div className="eyebrow">Quiet Lamp · {selectedLamp}</div><h1 className="page-title">Settings</h1><p className="subtle" style={{ marginTop: 7 }}>A few small choices for your companion.</p></div><Link href="/" className="btn btn-small" data-testid="link-back-home"><ArrowLeft size={14} />Done</Link></div>
