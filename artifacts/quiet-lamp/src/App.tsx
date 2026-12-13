@@ -185,6 +185,10 @@ function usePrayerSchedule(settings?: LampSettings) {
 function fmtTime(date?: Date) {
   return date ? new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date) : '—';
 }
+function visibleCity(city?: string | null) {
+  const value = city?.trim();
+  return value && value.toLowerCase() !== 'current location' ? value : '';
+}
 function countdownClock(date: Date, now: Date) {
   const seconds = Math.max(0, Math.floor((date.getTime() - now.getTime()) / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -375,6 +379,7 @@ function Home() {
   }, [selectedLamp]);
 
   const data = settingsQuery.data;
+  const locationName = visibleCity(data?.city);
 
   useEffect(() => {
     if (!data) return;
@@ -534,7 +539,7 @@ function Home() {
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          city: 'Current location',
+          city: null,
         }, 'Location updated');
       },
       () => showToast('Location permission was not granted.'),
@@ -677,7 +682,7 @@ function Home() {
         <h1 className="page-title">Mishkah settings</h1>
         <p className="subtle" style={{ marginTop: 8 }}>
           {new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(now)}
-          {data.city ? ` · ${data.city}` : ''}
+          {locationName ? ` · ${locationName}` : ''}
         </p>
       </div>
     </div>
@@ -726,7 +731,7 @@ function Home() {
             <div className="eyebrow">Today</div>
             <div className="label" style={{ marginTop: 5 }}>Prayer times</div>
             <div className="subtle" style={{ fontSize: 11, marginTop: 2 }}>
-              {data.city || 'Location not set'} · {methodNames[data.calculationMethod] ?? `Method ${data.calculationMethod}`}
+              {locationName || (data.latitude != null ? 'Device location' : 'Location not set')} · {methodNames[data.calculationMethod] ?? `Method ${data.calculationMethod}`}
               {data.asrMethod === 1 ? ' · Hanafi' : ''}
             </div>
           </div>
@@ -785,7 +790,7 @@ function Home() {
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, gap: 10 }}>
             <div>
-              <div className="label">{data.city || 'Location not set'}</div>
+              <div className="label">{locationName || (data.latitude != null ? 'Device location' : 'Location not set')}</div>
               <div className="subtle" style={{ fontSize: 10, marginTop: 2 }}>
                 {data.latitude != null && data.longitude != null ? `${data.latitude.toFixed(3)}, ${data.longitude.toFixed(3)}` : 'Search a city or use device location'}
               </div>
@@ -1214,6 +1219,7 @@ function Tap() {
   const autoSubmitted = useRef(false);
   useEffect(() => { const timer = window.setInterval(() => setNow(new Date()), 15000); return () => window.clearInterval(timer); }, []);
   const data = settingsQuery.data;
+  const locationName = visibleCity(data?.city);
   const activeItems = useMemo(() => {
     if (!data) return [];
     const items = schedule.items;
@@ -1256,7 +1262,7 @@ function Tap() {
     {chosen && !lastEntry && <button className="btn btn-primary" style={{ width: '100%', minHeight: 52, fontSize: 13 }} onClick={() => record(chosen)} disabled={createEntry.isPending} data-testid="button-tap-complete">{createEntry.isPending ? 'Saving…' : 'Mark complete'}<Check size={16} /></button>}
     {lastEntry && <button className="btn" style={{ width: '100%', marginTop: 9 }} onClick={undo} disabled={undoMutation.isPending} data-testid="button-tap-undo"><RotateCcw size={14} />{undoMutation.isPending ? 'Undoing…' : 'Undo completion'}</button>}
     {notice && <div className="subtle" role="status" style={{ textAlign: 'center', marginTop: 14 }} data-testid="status-tap-notice">{notice}</div>}
-    <div className="subtle" style={{ textAlign: 'center', fontSize: 10, marginTop: 27, display: 'flex', justifyContent: 'center', gap: 6, alignItems: 'center' }}><Clock3 size={12} />mishkah · {data?.city || 'Location not set'}</div>
+    <div className="subtle" style={{ textAlign: 'center', fontSize: 10, marginTop: 27, display: 'flex', justifyContent: 'center', gap: 6, alignItems: 'center' }}><Clock3 size={12} />mishkah{locationName ? ` · ${locationName}` : ''}</div>
   </Layout>;
 }
 
