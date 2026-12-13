@@ -30,6 +30,8 @@ const defaultSettings = {
   longitude: null,
   calculationMethod: 2,
   asrMethod: 0,
+  prayerOffsetEnabled: false,
+  prayerOffsetMinutes: 0,
   timezone: null,
   warningMinutes: 15,
   prayerNotificationsEnabled: true,
@@ -224,9 +226,12 @@ async function activeWindows(
   }
   const { timings, timezone } = await fetchTimings(settings, now);
   const minute = localMinute(now, timezone);
+  const prayerOffset = settings.prayerOffsetEnabled ? settings.prayerOffsetMinutes : 0;
+  const adjustedMinute = (name: string) =>
+    ((parseTime(timings[name] ?? "") + prayerOffset) % 1440 + 1440) % 1440;
   const prayerNames = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"] as const;
-  const prayerStarts = prayerNames.map((name) => parseTime(timings[name] ?? ""));
-  const sunrise = parseTime(timings.Sunrise ?? "");
+  const prayerStarts = prayerNames.map((name) => adjustedMinute(name));
+  const sunrise = adjustedMinute("Sunrise");
   const windows: ActiveWindow[] = [];
   if (settings.prayerNotificationsEnabled) {
     prayerNames.forEach((name, index) => {
@@ -246,9 +251,7 @@ async function activeWindows(
     });
   }
   const anchorMinute = (anchor: string) =>
-    anchor === "Sunrise"
-      ? sunrise
-      : parseTime(timings[anchor] ?? "");
+    adjustedMinute(anchor);
   const athkarWindows = [
     { item: "Morning athkar", colorKey: "morningAthkar", config: settings.morningWindow },
     { item: "Evening athkar", colorKey: "eveningAthkar", config: settings.eveningWindow },

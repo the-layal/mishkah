@@ -23,6 +23,12 @@ export interface LampSettingsInput {
   longitude?: number | null;
   calculationMethod: number;
   asrMethod: LampSettingsInputAsrMethod;
+  prayerOffsetEnabled: boolean;
+  /**
+     * @minimum -720
+     * @maximum 720
+     */
+  prayerOffsetMinutes: number;
   /** @nullable */
   timezone?: string | null;
   warningMinutes: LampSettingsInputWarningMinutes;

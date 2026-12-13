@@ -112,6 +112,8 @@ function toSettingsInput(stored: LampSettings): LampSettingsInput {
     timezone: stored.timezone,
     calculationMethod: stored.calculationMethod,
     asrMethod: stored.asrMethod,
+    prayerOffsetEnabled: stored.prayerOffsetEnabled,
+    prayerOffsetMinutes: stored.prayerOffsetMinutes,
     warningMinutes: stored.warningMinutes,
     prayerNotificationsEnabled: stored.prayerNotificationsEnabled ?? true,
     athkarNotificationsEnabled: stored.athkarNotificationsEnabled ?? true,
@@ -183,6 +185,7 @@ function usePrayerSchedule(settings?: LampSettings) {
   const lon = settings?.longitude;
   const method = settings?.calculationMethod ?? 3;
   const asrMethod = settings?.asrMethod ?? 0;
+  const offsetMinutes = settings?.prayerOffsetEnabled ? settings.prayerOffsetMinutes : 0;
   useEffect(() => {
     let cancelled = false;
     if (lat == null || lon == null) {
@@ -204,7 +207,14 @@ function usePrayerSchedule(settings?: LampSettings) {
       });
     return () => { cancelled = true; };
   }, [lat, lon, method, asrMethod]);
-  return schedule;
+  const items = useMemo(
+    () => schedule.items.map((item) => ({
+      ...item,
+      time: new Date(item.time.getTime() + offsetMinutes * 60_000),
+    })),
+    [schedule.items, offsetMinutes],
+  );
+  return { ...schedule, items };
 }
 
 function fmtTime(date?: Date) {
@@ -473,6 +483,8 @@ function Home() {
   const [search, setSearch] = useState('');
   const [places, setPlaces] = useState<CityPlace[]>([]);
   const [placeLoading, setPlaceLoading] = useState(false);
+  const [prayerOffsetDraft, setPrayerOffsetDraft] = useState('0');
+  const [prayerOffsetInputFocused, setPrayerOffsetInputFocused] = useState(false);
 
   // Light pill selection & inline RGB editor state inside Lamp status card
   const [selectedLight, setSelectedLight] = useState<SelectedLight | null>(null);
@@ -517,6 +529,12 @@ function Home() {
     }
   }, [data, windowsDirty]);
 
+  useEffect(() => {
+    if (data && !prayerOffsetInputFocused) {
+      setPrayerOffsetDraft(String(data.prayerOffsetMinutes));
+    }
+  }, [data?.prayerOffsetMinutes, prayerOffsetInputFocused]);
+
   useEffect(() => () => {
     if (previewSyncTimer.current) window.clearTimeout(previewSyncTimer.current);
   }, []);
@@ -531,6 +549,35 @@ function Home() {
       onError: () => showToast('Could not save settings. Please try again.'),
     });
   }, [client, save, selectedLamp, showToast]);
+
+  const commitPrayerOffset = () => {
+    if (!data) return;
+    const raw = prayerOffsetDraft.trim();
+    const value = Number(raw);
+    if (!/^-?\d+$/.test(raw) || !Number.isInteger(value) || value < -720 || value > 720) {
+      setPrayerOffsetDraft(String(data.prayerOffsetMinutes));
+      setPrayerOffsetInputFocused(false);
+      showToast('Use a whole-minute offset from −720 to 720.');
+      return;
+    }
+    setPrayerOffsetInputFocused(false);
+    if (value === data.prayerOffsetMinutes) return;
+    persistSettings({ ...toSettingsInput(data), prayerOffsetMinutes: value }, 'Prayer time offset updated');
+  };
+
+  const togglePrayerOffset = (enabled: boolean) => {
+    if (!data) return;
+    const raw = prayerOffsetDraft.trim();
+    const value = Number(raw);
+    const prayerOffsetMinutes = /^-?\d+$/.test(raw) && Number.isInteger(value) && value >= -720 && value <= 720
+      ? value
+      : data.prayerOffsetMinutes;
+    persistSettings({
+      ...toSettingsInput(data),
+      prayerOffsetEnabled: enabled,
+      prayerOffsetMinutes,
+    }, enabled ? 'Prayer time offset enabled' : 'Prayer time offset disabled');
+  };
 
   const syncPreviewToLamp = useCallback((base: LampSettings, enabled: boolean, color: RgbColor) => {
     if (previewSyncTimer.current) window.clearTimeout(previewSyncTimer.current);
@@ -963,8 +1010,8 @@ function Home() {
       <section className="panel" style={{ padding: '20px 22px' }} data-testid="card-prayer-times">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
           <div>
-            <div className="eyebrow">Today</div>
-            <div className="label" style={{ marginTop: 5 }}>Prayer times</div>
+            <div className="eyebrow">PRAYER TIMES</div>
+            <div className="label" style={{ marginTop: 5 }}>Reminder windows</div>
             <div className="subtle" style={{ fontSize: 11, marginTop: 2 }}>
               {locationName || (data.latitude != null ? 'Device location' : 'Location not set')} · {methodNames[data.calculationMethod] ?? `Method ${data.calculationMethod}`}
               {data.asrMethod === 1 ? ' · Hanafi' : ''}
@@ -977,7 +1024,7 @@ function Home() {
             onClick={() => setScheduleOpen((open) => !open)}
             data-testid="button-toggle-prayer-schedule"
           >
-            Schedule
+            Prayer settings
             <ChevronDown size={14} style={{ transform: scheduleOpen ? 'rotate(180deg)' : undefined, transition: 'transform .18s ease' }} />
           </button>
         </div>
@@ -1031,7 +1078,7 @@ function Home() {
               </div>
             </div>
             <button type="button" className="btn btn-small" onClick={locate} data-testid="button-use-location">
-              <LocateFixed size={13} />Use location
+              <LocateFixed size={13} />Use GPS location
             </button>
           </div>
 
@@ -1060,6 +1107,30 @@ function Home() {
               </select>
             </label>
           </div>
+          <ToggleRow
+            title="Apply prayer time offset"
+            detail="Shift all prayer times and their Athkar anchors."
+            checked={data.prayerOffsetEnabled}
+            onChange={togglePrayerOffset}
+            testId="switch-prayer-offset"
+          />
+          <label className="subtle" style={{ display: 'block', fontSize: 11, marginTop: 12 }}>
+            Offset (minutes)
+            <input
+              className="input"
+              type="number"
+              min={-720}
+              max={720}
+              step={1}
+              value={prayerOffsetDraft}
+              disabled={!data.prayerOffsetEnabled}
+              onFocus={() => setPrayerOffsetInputFocused(true)}
+              onChange={(e) => setPrayerOffsetDraft(e.target.value)}
+              onBlur={commitPrayerOffset}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+              data-testid="input-prayer-time-offset"
+            />
+          </label>
         </div>}
       </section>
 

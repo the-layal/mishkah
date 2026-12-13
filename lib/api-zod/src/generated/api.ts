@@ -32,6 +32,9 @@ export const GetLampSettingsQueryParams = zod.object({
   "lamp": zod.coerce.string().min(getLampSettingsQueryLampMin).max(getLampSettingsQueryLampMax).regex(getLampSettingsQueryLampRegExp).default(getLampSettingsQueryLampDefault).describe('Lamp identifier; defaults to lamp_01 for quick testing.')
 })
 
+export const getLampSettingsResponsePrayerOffsetMinutesMin = -720;
+export const getLampSettingsResponsePrayerOffsetMinutesMax = 720;
+
 export const getLampSettingsResponseDemoTopRMin = 0;
 export const getLampSettingsResponseDemoTopRMax = 255;
 
@@ -112,6 +115,8 @@ export const GetLampSettingsResponse = zod.object({
   "longitude": zod.number().nullish(),
   "calculationMethod": zod.int(),
   "asrMethod": zod.union([zod.literal(0),zod.literal(1)]),
+  "prayerOffsetEnabled": zod.boolean(),
+  "prayerOffsetMinutes": zod.int().min(getLampSettingsResponsePrayerOffsetMinutesMin).max(getLampSettingsResponsePrayerOffsetMinutesMax),
   "timezone": zod.string().nullish(),
   "warningMinutes": zod.union([zod.literal(0),zod.literal(15),zod.literal(20),zod.literal(25),zod.literal(30)]),
   "prayerNotificationsEnabled": zod.boolean(),
@@ -187,6 +192,9 @@ export const saveLampSettingsQueryLampRegExp = new RegExp('^[A-Za-z0-9_-]+$');
 export const SaveLampSettingsQueryParams = zod.object({
   "lamp": zod.coerce.string().min(saveLampSettingsQueryLampMin).max(saveLampSettingsQueryLampMax).regex(saveLampSettingsQueryLampRegExp).default(saveLampSettingsQueryLampDefault).describe('Lamp identifier; defaults to lamp_01 for quick testing.')
 })
+
+export const saveLampSettingsBodyPrayerOffsetMinutesMin = -720;
+export const saveLampSettingsBodyPrayerOffsetMinutesMax = 720;
 
 export const saveLampSettingsBodyDemoTopRMin = 0;
 export const saveLampSettingsBodyDemoTopRMax = 255;
@@ -267,6 +275,8 @@ export const SaveLampSettingsBody = zod.object({
   "longitude": zod.number().nullish(),
   "calculationMethod": zod.int(),
   "asrMethod": zod.union([zod.literal(0),zod.literal(1)]),
+  "prayerOffsetEnabled": zod.boolean(),
+  "prayerOffsetMinutes": zod.int().min(saveLampSettingsBodyPrayerOffsetMinutesMin).max(saveLampSettingsBodyPrayerOffsetMinutesMax),
   "timezone": zod.string().nullish(),
   "warningMinutes": zod.union([zod.literal(0),zod.literal(15),zod.literal(20),zod.literal(25),zod.literal(30)]),
   "prayerNotificationsEnabled": zod.boolean(),
@@ -325,6 +335,9 @@ export const SaveLampSettingsBody = zod.object({
 }))
 })).max(saveLampSettingsBodySavedPalettesMax)
 })
+
+export const saveLampSettingsResponsePrayerOffsetMinutesMin = -720;
+export const saveLampSettingsResponsePrayerOffsetMinutesMax = 720;
 
 export const saveLampSettingsResponseDemoTopRMin = 0;
 export const saveLampSettingsResponseDemoTopRMax = 255;
@@ -406,6 +419,8 @@ export const SaveLampSettingsResponse = zod.object({
   "longitude": zod.number().nullish(),
   "calculationMethod": zod.int(),
   "asrMethod": zod.union([zod.literal(0),zod.literal(1)]),
+  "prayerOffsetEnabled": zod.boolean(),
+  "prayerOffsetMinutes": zod.int().min(saveLampSettingsResponsePrayerOffsetMinutesMin).max(saveLampSettingsResponsePrayerOffsetMinutesMax),
   "timezone": zod.string().nullish(),
   "warningMinutes": zod.union([zod.literal(0),zod.literal(15),zod.literal(20),zod.literal(25),zod.literal(30)]),
   "prayerNotificationsEnabled": zod.boolean(),
