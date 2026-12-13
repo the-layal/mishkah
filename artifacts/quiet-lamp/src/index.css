@@ -224,8 +224,13 @@
 .palette-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-top:1px solid hsl(var(--border)); }
 .palette-actions { display:flex; gap:6px; }
 .reminder-choice { width:100%; justify-content:space-between; margin-top:7px; }
+.verse-card { margin-top:24px; padding:22px 24px; }
+.verse-text { margin:13px 0 11px; color:hsl(var(--foreground)); font-size:14px; line-height:1.9; letter-spacing:0; }
+.verse-highlight { border-radius:4px; background:hsl(var(--accent) / .42); color:inherit; padding:.06em .14em; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+.verse-attribution { font-size:10px; }
 @media(max-width:640px) {
   .content { width:min(100% - 30px,940px); padding-top:30px; }
   .settings-intro { align-items:flex-start; flex-direction:column; }
   .companion-settings { margin-top:40px; }
+  .verse-card { padding:18px; }
 }
