@@ -31,43 +31,43 @@
 }
 
 :root {
-  --background: 42 35% 96%;
-  --foreground: 174 17% 19%;
-  --border: 38 17% 86%;
-  --input: 38 17% 86%;
-  --ring: 167 24% 40%;
-  --card: 42 31% 98%;
-  --card-foreground: 174 17% 19%;
-  --card-border: 38 17% 86%;
-  --popover: 42 31% 98%;
-  --popover-foreground: 174 17% 19%;
-  --primary: 168 24% 34%;
-  --primary-foreground: 45 30% 97%;
-  --secondary: 39 26% 90%;
-  --secondary-foreground: 174 17% 23%;
-  --muted: 40 20% 91%;
-  --muted-foreground: 169 8% 46%;
-  --accent: 24 48% 71%;
-  --accent-foreground: 174 17% 19%;
-  --destructive: 4 47% 55%;
-  --destructive-foreground: 45 30% 97%;
+  --background: 42 30% 95%;
+  --foreground: 174 18% 20%;
+  --border: 39 18% 85%;
+  --input: 39 18% 85%;
+  --ring: 166 23% 43%;
+  --card: 43 33% 98%;
+  --card-foreground: 174 18% 20%;
+  --card-border: 39 18% 85%;
+  --popover: 43 33% 98%;
+  --popover-foreground: 174 18% 20%;
+  --primary: 166 23% 37%;
+  --primary-foreground: 43 33% 97%;
+  --secondary: 39 23% 90%;
+  --secondary-foreground: 174 18% 23%;
+  --muted: 39 20% 90%;
+  --muted-foreground: 169 9% 46%;
+  --accent: 23 42% 72%;
+  --accent-foreground: 174 18% 20%;
+  --destructive: 4 42% 54%;
+  --destructive-foreground: 43 33% 97%;
   --chart-1: 168 24% 34%;
   --chart-2: 24 48% 71%;
   --chart-3: 200 17% 54%;
   --chart-4: 43 45% 60%;
   --chart-5: 350 24% 68%;
-  --sidebar: 42 31% 98%;
-  --sidebar-foreground: 174 17% 19%;
-  --sidebar-border: 38 17% 86%;
-  --sidebar-primary: 168 24% 34%;
-  --sidebar-primary-foreground: 45 30% 97%;
-  --sidebar-accent: 40 20% 91%;
-  --sidebar-accent-foreground: 174 17% 19%;
-  --sidebar-ring: 167 24% 40%;
+  --sidebar: 43 33% 98%;
+  --sidebar-foreground: 174 18% 20%;
+  --sidebar-border: 39 18% 85%;
+  --sidebar-primary: 166 23% 37%;
+  --sidebar-primary-foreground: 43 33% 97%;
+  --sidebar-accent: 39 20% 90%;
+  --sidebar-accent-foreground: 174 18% 20%;
+  --sidebar-ring: 166 23% 43%;
   --app-font-sans: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
-  --app-font-mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
-  --radius: 1rem;
-  --shadow: 0 10px 40px hsl(172 22% 24% / .06);
+  --app-font-mono: 'SFMono-Regular', Consolas, monospace;
+  --radius: 1.1rem;
+  --shadow: 0 10px 38px hsl(172 22% 24% / .045);
   color-scheme: light;
 }
 
@@ -208,3 +208,24 @@
   .dashboard-grid { grid-template-columns:1fr; }
 }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
+
+.topbar { border-color: hsl(var(--border) / .75); }
+.content { width: min(100% - 38px, 940px); padding-top: 46px; }
+.page-title { font-weight: 550; }
+.panel { box-shadow: var(--shadow); }
+.settings-section { scroll-margin-top: 24px; }
+.companion-settings { margin-top: 54px; padding-top: 22px; border-top: 1px solid hsl(var(--border) / .8); }
+.settings-intro { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.settings-section-head { margin-top: 12px; }
+.palette-preview { display:flex; align-items:center; gap:14px; padding:12px 0 4px; }
+.palette-preview-orb { width:42px; height:42px; flex:none; border-radius:50%; transition:background .25s ease; box-shadow:0 0 0 8px hsl(var(--primary) / .05); }
+.palette-swatches { display:flex; flex-wrap:wrap; gap:5px; }
+.palette-swatch { width:13px; height:13px; border-radius:50%; border:1px solid hsl(var(--foreground) / .12); }
+.palette-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-top:1px solid hsl(var(--border)); }
+.palette-actions { display:flex; gap:6px; }
+.reminder-choice { width:100%; justify-content:space-between; margin-top:7px; }
+@media(max-width:640px) {
+  .content { width:min(100% - 30px,940px); padding-top:30px; }
+  .settings-intro { align-items:flex-start; flex-direction:column; }
+  .companion-settings { margin-top:40px; }
+}

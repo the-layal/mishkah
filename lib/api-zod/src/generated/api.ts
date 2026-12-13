@@ -86,6 +86,23 @@ export const getLampSettingsResponseNormalPresetsItemTwoNameMax = 40;
 export const getLampSettingsResponseNormalPresetsMin = 1;
 export const getLampSettingsResponseNormalPresetsMax = 5;
 
+export const getLampSettingsResponseSavedPalettesItemIdMin = 1;
+export const getLampSettingsResponseSavedPalettesItemIdMax = 64;
+
+export const getLampSettingsResponseSavedPalettesItemNameMin = 1;
+export const getLampSettingsResponseSavedPalettesItemNameMax = 40;
+
+export const getLampSettingsResponseSavedPalettesItemColorsRMin = 0;
+export const getLampSettingsResponseSavedPalettesItemColorsRMax = 255;
+
+export const getLampSettingsResponseSavedPalettesItemColorsGMin = 0;
+export const getLampSettingsResponseSavedPalettesItemColorsGMax = 255;
+
+export const getLampSettingsResponseSavedPalettesItemColorsBMin = 0;
+export const getLampSettingsResponseSavedPalettesItemColorsBMax = 255;
+
+export const getLampSettingsResponseSavedPalettesMax = 12;
+
 
 
 export const GetLampSettingsResponse = zod.object({
@@ -94,6 +111,7 @@ export const GetLampSettingsResponse = zod.object({
   "latitude": zod.number().nullish(),
   "longitude": zod.number().nullish(),
   "calculationMethod": zod.int(),
+  "asrMethod": zod.union([zod.literal(0),zod.literal(1)]),
   "timezone": zod.string().nullish(),
   "warningMinutes": zod.union([zod.literal(5),zod.literal(10),zod.literal(15),zod.literal(30)]),
   "historyEnabled": zod.boolean(),
@@ -140,6 +158,15 @@ export const GetLampSettingsResponse = zod.object({
 }).and(zod.object({
   "name": zod.string().min(getLampSettingsResponseNormalPresetsItemTwoNameMin).max(getLampSettingsResponseNormalPresetsItemTwoNameMax)
 }))).min(getLampSettingsResponseNormalPresetsMin).max(getLampSettingsResponseNormalPresetsMax),
+  "savedPalettes": zod.array(zod.object({
+  "id": zod.string().min(getLampSettingsResponseSavedPalettesItemIdMin).max(getLampSettingsResponseSavedPalettesItemIdMax),
+  "name": zod.string().min(getLampSettingsResponseSavedPalettesItemNameMin).max(getLampSettingsResponseSavedPalettesItemNameMax),
+  "colors": zod.record(zod.string(), zod.object({
+  "r": zod.int().min(getLampSettingsResponseSavedPalettesItemColorsRMin).max(getLampSettingsResponseSavedPalettesItemColorsRMax),
+  "g": zod.int().min(getLampSettingsResponseSavedPalettesItemColorsGMin).max(getLampSettingsResponseSavedPalettesItemColorsGMax),
+  "b": zod.int().min(getLampSettingsResponseSavedPalettesItemColorsBMin).max(getLampSettingsResponseSavedPalettesItemColorsBMax)
+}))
+})).max(getLampSettingsResponseSavedPalettesMax),
   "updatedAt": zod.coerce.date()
 })
 
@@ -213,6 +240,23 @@ export const saveLampSettingsBodyNormalPresetsItemTwoNameMax = 40;
 export const saveLampSettingsBodyNormalPresetsMin = 1;
 export const saveLampSettingsBodyNormalPresetsMax = 5;
 
+export const saveLampSettingsBodySavedPalettesItemIdMin = 1;
+export const saveLampSettingsBodySavedPalettesItemIdMax = 64;
+
+export const saveLampSettingsBodySavedPalettesItemNameMin = 1;
+export const saveLampSettingsBodySavedPalettesItemNameMax = 40;
+
+export const saveLampSettingsBodySavedPalettesItemColorsRMin = 0;
+export const saveLampSettingsBodySavedPalettesItemColorsRMax = 255;
+
+export const saveLampSettingsBodySavedPalettesItemColorsGMin = 0;
+export const saveLampSettingsBodySavedPalettesItemColorsGMax = 255;
+
+export const saveLampSettingsBodySavedPalettesItemColorsBMin = 0;
+export const saveLampSettingsBodySavedPalettesItemColorsBMax = 255;
+
+export const saveLampSettingsBodySavedPalettesMax = 12;
+
 
 
 export const SaveLampSettingsBody = zod.object({
@@ -220,6 +264,7 @@ export const SaveLampSettingsBody = zod.object({
   "latitude": zod.number().nullish(),
   "longitude": zod.number().nullish(),
   "calculationMethod": zod.int(),
+  "asrMethod": zod.union([zod.literal(0),zod.literal(1)]),
   "timezone": zod.string().nullish(),
   "warningMinutes": zod.union([zod.literal(5),zod.literal(10),zod.literal(15),zod.literal(30)]),
   "historyEnabled": zod.boolean(),
@@ -265,7 +310,16 @@ export const SaveLampSettingsBody = zod.object({
   "b": zod.int().min(saveLampSettingsBodyNormalPresetsItemOneBMin).max(saveLampSettingsBodyNormalPresetsItemOneBMax)
 }).and(zod.object({
   "name": zod.string().min(saveLampSettingsBodyNormalPresetsItemTwoNameMin).max(saveLampSettingsBodyNormalPresetsItemTwoNameMax)
-}))).min(saveLampSettingsBodyNormalPresetsMin).max(saveLampSettingsBodyNormalPresetsMax)
+}))).min(saveLampSettingsBodyNormalPresetsMin).max(saveLampSettingsBodyNormalPresetsMax),
+  "savedPalettes": zod.array(zod.object({
+  "id": zod.string().min(saveLampSettingsBodySavedPalettesItemIdMin).max(saveLampSettingsBodySavedPalettesItemIdMax),
+  "name": zod.string().min(saveLampSettingsBodySavedPalettesItemNameMin).max(saveLampSettingsBodySavedPalettesItemNameMax),
+  "colors": zod.record(zod.string(), zod.object({
+  "r": zod.int().min(saveLampSettingsBodySavedPalettesItemColorsRMin).max(saveLampSettingsBodySavedPalettesItemColorsRMax),
+  "g": zod.int().min(saveLampSettingsBodySavedPalettesItemColorsGMin).max(saveLampSettingsBodySavedPalettesItemColorsGMax),
+  "b": zod.int().min(saveLampSettingsBodySavedPalettesItemColorsBMin).max(saveLampSettingsBodySavedPalettesItemColorsBMax)
+}))
+})).max(saveLampSettingsBodySavedPalettesMax)
 })
 
 export const saveLampSettingsResponseDemoTopRMin = 0;
@@ -322,6 +376,23 @@ export const saveLampSettingsResponseNormalPresetsItemTwoNameMax = 40;
 export const saveLampSettingsResponseNormalPresetsMin = 1;
 export const saveLampSettingsResponseNormalPresetsMax = 5;
 
+export const saveLampSettingsResponseSavedPalettesItemIdMin = 1;
+export const saveLampSettingsResponseSavedPalettesItemIdMax = 64;
+
+export const saveLampSettingsResponseSavedPalettesItemNameMin = 1;
+export const saveLampSettingsResponseSavedPalettesItemNameMax = 40;
+
+export const saveLampSettingsResponseSavedPalettesItemColorsRMin = 0;
+export const saveLampSettingsResponseSavedPalettesItemColorsRMax = 255;
+
+export const saveLampSettingsResponseSavedPalettesItemColorsGMin = 0;
+export const saveLampSettingsResponseSavedPalettesItemColorsGMax = 255;
+
+export const saveLampSettingsResponseSavedPalettesItemColorsBMin = 0;
+export const saveLampSettingsResponseSavedPalettesItemColorsBMax = 255;
+
+export const saveLampSettingsResponseSavedPalettesMax = 12;
+
 
 
 export const SaveLampSettingsResponse = zod.object({
@@ -330,6 +401,7 @@ export const SaveLampSettingsResponse = zod.object({
   "latitude": zod.number().nullish(),
   "longitude": zod.number().nullish(),
   "calculationMethod": zod.int(),
+  "asrMethod": zod.union([zod.literal(0),zod.literal(1)]),
   "timezone": zod.string().nullish(),
   "warningMinutes": zod.union([zod.literal(5),zod.literal(10),zod.literal(15),zod.literal(30)]),
   "historyEnabled": zod.boolean(),
@@ -376,6 +448,15 @@ export const SaveLampSettingsResponse = zod.object({
 }).and(zod.object({
   "name": zod.string().min(saveLampSettingsResponseNormalPresetsItemTwoNameMin).max(saveLampSettingsResponseNormalPresetsItemTwoNameMax)
 }))).min(saveLampSettingsResponseNormalPresetsMin).max(saveLampSettingsResponseNormalPresetsMax),
+  "savedPalettes": zod.array(zod.object({
+  "id": zod.string().min(saveLampSettingsResponseSavedPalettesItemIdMin).max(saveLampSettingsResponseSavedPalettesItemIdMax),
+  "name": zod.string().min(saveLampSettingsResponseSavedPalettesItemNameMin).max(saveLampSettingsResponseSavedPalettesItemNameMax),
+  "colors": zod.record(zod.string(), zod.object({
+  "r": zod.int().min(saveLampSettingsResponseSavedPalettesItemColorsRMin).max(saveLampSettingsResponseSavedPalettesItemColorsRMax),
+  "g": zod.int().min(saveLampSettingsResponseSavedPalettesItemColorsGMin).max(saveLampSettingsResponseSavedPalettesItemColorsGMax),
+  "b": zod.int().min(saveLampSettingsResponseSavedPalettesItemColorsBMin).max(saveLampSettingsResponseSavedPalettesItemColorsBMax)
+}))
+})).max(saveLampSettingsResponseSavedPalettesMax),
   "updatedAt": zod.coerce.date()
 })
 
@@ -520,6 +601,15 @@ export const getDeviceStateResponseDgMax = 255;
 export const getDeviceStateResponseDbMin = 0;
 export const getDeviceStateResponseDbMax = 255;
 
+export const getDeviceStateResponseWrMin = 0;
+export const getDeviceStateResponseWrMax = 255;
+
+export const getDeviceStateResponseWgMin = 0;
+export const getDeviceStateResponseWgMax = 255;
+
+export const getDeviceStateResponseWbMin = 0;
+export const getDeviceStateResponseWbMax = 255;
+
 export const getDeviceStateResponseNlcMin = 1;
 export const getDeviceStateResponseNlcMax = 5;
 
@@ -589,6 +679,9 @@ export const GetDeviceStateResponse = zod.object({
   "dr": zod.int().min(getDeviceStateResponseDrMin).max(getDeviceStateResponseDrMax),
   "dg": zod.int().min(getDeviceStateResponseDgMin).max(getDeviceStateResponseDgMax),
   "db": zod.int().min(getDeviceStateResponseDbMin).max(getDeviceStateResponseDbMax),
+  "wr": zod.int().min(getDeviceStateResponseWrMin).max(getDeviceStateResponseWrMax),
+  "wg": zod.int().min(getDeviceStateResponseWgMin).max(getDeviceStateResponseWgMax),
+  "wb": zod.int().min(getDeviceStateResponseWbMin).max(getDeviceStateResponseWbMax),
   "nlc": zod.int().min(getDeviceStateResponseNlcMin).max(getDeviceStateResponseNlcMax),
   "nl0r": zod.int().min(getDeviceStateResponseNl0rMin).max(getDeviceStateResponseNl0rMax),
   "nl0g": zod.int().min(getDeviceStateResponseNl0gMin).max(getDeviceStateResponseNl0gMax),

@@ -203,6 +203,16 @@ components:
           properties:
             name: { type: string, minLength: 1, maxLength: 40 }
           required: [name]
+    SavedColorPalette:
+      type: object
+      properties:
+        id: { type: string, minLength: 1, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 40 }
+        colors:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/RgbColor"
+      required: [id, name, colors]
     LampSettings:
       type: object
       properties:
@@ -211,6 +221,7 @@ components:
         latitude: { type: ["number", "null"] }
         longitude: { type: ["number", "null"] }
         calculationMethod: { type: integer }
+        asrMethod: { type: integer, enum: [0, 1] }
         timezone: { type: ["string", "null"] }
         warningMinutes: { type: integer, enum: [5, 10, 15, 30] }
         historyEnabled: { type: boolean }
@@ -230,8 +241,12 @@ components:
           minItems: 1
           maxItems: 5
           items: { $ref: "#/components/schemas/NormalLampPreset" }
+        savedPalettes:
+          type: array
+          maxItems: 12
+          items: { $ref: "#/components/schemas/SavedColorPalette" }
         updatedAt: { type: string, format: date-time }
-      required: [id, calculationMethod, warningMinutes, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets, updatedAt]
+      required: [id, calculationMethod, asrMethod, warningMinutes, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets, savedPalettes, updatedAt]
     LampSettingsInput:
       type: object
       properties:
@@ -239,6 +254,7 @@ components:
         latitude: { type: ["number", "null"] }
         longitude: { type: ["number", "null"] }
         calculationMethod: { type: integer }
+        asrMethod: { type: integer, enum: [0, 1] }
         timezone: { type: ["string", "null"] }
         warningMinutes: { type: integer, enum: [5, 10, 15, 30] }
         historyEnabled: { type: boolean }
@@ -258,7 +274,11 @@ components:
           minItems: 1
           maxItems: 5
           items: { $ref: "#/components/schemas/NormalLampPreset" }
-      required: [calculationMethod, warningMinutes, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets]
+        savedPalettes:
+          type: array
+          maxItems: 12
+          items: { $ref: "#/components/schemas/SavedColorPalette" }
+      required: [calculationMethod, asrMethod, warningMinutes, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets, savedPalettes]
     LampHistoryEntry:
       type: object
       properties:
@@ -308,6 +328,9 @@ components:
         dr: { type: integer, minimum: 0, maximum: 255 }
         dg: { type: integer, minimum: 0, maximum: 255 }
         db: { type: integer, minimum: 0, maximum: 255 }
+        wr: { type: integer, minimum: 0, maximum: 255 }
+        wg: { type: integer, minimum: 0, maximum: 255 }
+        wb: { type: integer, minimum: 0, maximum: 255 }
         nlc: { type: integer, minimum: 1, maximum: 5 }
         nl0r: { type: integer, minimum: 0, maximum: 255 }
         nl0g: { type: integer, minimum: 0, maximum: 255 }
@@ -324,5 +347,5 @@ components:
         nl4r: { type: integer, minimum: 0, maximum: 255 }
         nl4g: { type: integer, minimum: 0, maximum: 255 }
         nl4b: { type: integer, minimum: 0, maximum: 255 }
-      required: [sync, a1, r1, g1, b1, u1, d1, spin1, a2, r2, g2, b2, u2, d2, spin2, dr, dg, db, nlc, nl0r, nl0g, nl0b, nl1r, nl1g, nl1b, nl2r, nl2g, nl2b, nl3r, nl3g, nl3b, nl4r, nl4g, nl4b]
+      required: [sync, a1, r1, g1, b1, u1, d1, spin1, a2, r2, g2, b2, u2, d2, spin2, dr, dg, db, wr, wg, wb, nlc, nl0r, nl0g, nl0b, nl1r, nl1g, nl1b, nl2r, nl2g, nl2b, nl3r, nl3g, nl3b, nl4r, nl4g, nl4b]
 

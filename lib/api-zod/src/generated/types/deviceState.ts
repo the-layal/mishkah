@@ -77,6 +77,21 @@ export interface DeviceState {
      */
   db: number;
   /**
+     * @minimum 0
+     * @maximum 255
+     */
+  wr: number;
+  /**
+     * @minimum 0
+     * @maximum 255
+     */
+  wg: number;
+  /**
+     * @minimum 0
+     * @maximum 255
+     */
+  wb: number;
+  /**
      * @minimum 1
      * @maximum 5
      */

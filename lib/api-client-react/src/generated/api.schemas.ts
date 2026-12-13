@@ -85,6 +85,30 @@ export type NormalLampPreset = RgbColor & {
   name: string;
 };
 
+export type SavedColorPaletteColors = {[key: string]: RgbColor};
+
+export interface SavedColorPalette {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  name: string;
+  colors: SavedColorPaletteColors;
+}
+
+export type LampSettingsAsrMethod = typeof LampSettingsAsrMethod[keyof typeof LampSettingsAsrMethod];
+
+
+export const LampSettingsAsrMethod = {
+  NUMBER_0: 0,
+  NUMBER_1: 1,
+} as const;
+
 export type LampSettingsWarningMinutes = typeof LampSettingsWarningMinutes[keyof typeof LampSettingsWarningMinutes];
 
 
@@ -115,6 +139,7 @@ export interface LampSettings {
   /** @nullable */
   longitude?: number | null;
   calculationMethod: number;
+  asrMethod: LampSettingsAsrMethod;
   /** @nullable */
   timezone?: string | null;
   warningMinutes: LampSettingsWarningMinutes;
@@ -132,8 +157,18 @@ export interface LampSettings {
      * @maxItems 5
      */
   normalPresets: NormalLampPreset[];
+  /** @maxItems 12 */
+  savedPalettes: SavedColorPalette[];
   updatedAt: string;
 }
+
+export type LampSettingsInputAsrMethod = typeof LampSettingsInputAsrMethod[keyof typeof LampSettingsInputAsrMethod];
+
+
+export const LampSettingsInputAsrMethod = {
+  NUMBER_0: 0,
+  NUMBER_1: 1,
+} as const;
 
 export type LampSettingsInputWarningMinutes = typeof LampSettingsInputWarningMinutes[keyof typeof LampSettingsInputWarningMinutes];
 
@@ -164,6 +199,7 @@ export interface LampSettingsInput {
   /** @nullable */
   longitude?: number | null;
   calculationMethod: number;
+  asrMethod: LampSettingsInputAsrMethod;
   /** @nullable */
   timezone?: string | null;
   warningMinutes: LampSettingsInputWarningMinutes;
@@ -181,6 +217,8 @@ export interface LampSettingsInput {
      * @maxItems 5
      */
   normalPresets: NormalLampPreset[];
+  /** @maxItems 12 */
+  savedPalettes: SavedColorPalette[];
 }
 
 export type LampHistoryEntryCategory = typeof LampHistoryEntryCategory[keyof typeof LampHistoryEntryCategory];
@@ -373,6 +411,21 @@ export interface DeviceState {
      * @maximum 255
      */
   db: number;
+  /**
+     * @minimum 0
+     * @maximum 255
+     */
+  wr: number;
+  /**
+     * @minimum 0
+     * @maximum 255
+     */
+  wg: number;
+  /**
+     * @minimum 0
+     * @maximum 255
+     */
+  wb: number;
   /**
      * @minimum 1
      * @maximum 5

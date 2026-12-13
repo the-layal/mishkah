@@ -29,6 +29,7 @@ const defaultSettings = {
   latitude: null,
   longitude: null,
   calculationMethod: 2,
+  asrMethod: 0,
   timezone: null,
   warningMinutes: 5,
   historyEnabled: true,
@@ -46,6 +47,7 @@ const defaultSettings = {
     morningAthkar: { r: 230, g: 191, b: 117 },
     eveningAthkar: { r: 137, g: 149, b: 187 },
     done: { r: 120, g: 255, b: 120 },
+    alert: { r: 243, g: 128, b: 97 },
   },
   morningWindow: {
     mode: "anchors",
@@ -70,6 +72,7 @@ const defaultSettings = {
     { name: "Neutral white", r: 255, g: 220, b: 165 },
     { name: "Cozy warm", r: 255, g: 165, b: 70 },
   ],
+  savedPalettes: [],
 };
 
 type Settings = ReturnType<typeof GetLampSettingsResponse.parse>;
@@ -115,7 +118,12 @@ async function readSettings(lampId: string): Promise<Settings> {
     });
   }
   return GetLampSettingsResponse.parse({
+    ...defaultSettings,
     ...selectedRow.settings,
+    colors: {
+      ...defaultSettings.colors,
+      ...(selectedRow.settings.colors as Record<string, unknown> | undefined),
+    },
     id: lampId,
     updatedAt: selectedRow.updatedAt,
   });
@@ -171,7 +179,7 @@ async function fetchTimings(settings: Settings, date = new Date()): Promise<{
   }
   const timezone = settings.timezone ?? "UTC";
   const dateKey = localDateKey(date, timezone);
-  const cacheKey = `${dateKey}:${settings.latitude}:${settings.longitude}:${settings.calculationMethod}`;
+  const cacheKey = `${dateKey}:${settings.latitude}:${settings.longitude}:${settings.calculationMethod}:${settings.asrMethod}`;
   const cached = timingsCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return { timings: cached.timings, timezone: cached.timezone };
@@ -183,6 +191,7 @@ async function fetchTimings(settings: Settings, date = new Date()): Promise<{
   url.searchParams.set("latitude", String(settings.latitude));
   url.searchParams.set("longitude", String(settings.longitude));
   url.searchParams.set("method", String(settings.calculationMethod));
+  url.searchParams.set("school", String(settings.asrMethod));
   const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error(`Prayer-time service returned ${response.status}.`);
   const payload = (await response.json()) as {
@@ -273,12 +282,6 @@ function makeDeviceState(
   const bottomWindow = settings.demoMode ? undefined : single ?? prayer;
   const topWindow = settings.demoMode ? undefined : single ?? athkar ?? prayer;
   const color = (key: string) => settings.colors[key] ?? { r: 255, g: 255, b: 255 };
-  const bottomColor = settings.demoMode
-    ? settings.demoBottom
-    : color(bottomWindow?.colorKey ?? "");
-  const topColor = settings.demoMode
-    ? settings.demoTop
-    : color(topWindow?.colorKey ?? "");
   const urgency = (window?: ActiveWindow) => {
     if (!window || settings.warningMinutes <= 0) return 0;
     let left = window.endMinute - minute;
@@ -288,6 +291,13 @@ function makeDeviceState(
       Math.min(1, (settings.warningMinutes - left) / settings.warningMinutes),
     );
   };
+  const alertColor = color("alert");
+  const bottomColor = settings.demoMode
+    ? settings.demoBottom
+    : urgency(bottomWindow) > 0 ? alertColor : color(bottomWindow?.colorKey ?? "");
+  const topColor = settings.demoMode
+    ? settings.demoTop
+    : urgency(topWindow) > 0 ? alertColor : color(topWindow?.colorKey ?? "");
   const presets = settings.normalPresets;
   const padded = Array.from({ length: 5 }, (_, index) => presets[index] ?? { r: 0, g: 0, b: 0 });
   const sync = !settings.demoMode && windows.length === 1 ? 1 : 0;
@@ -312,6 +322,9 @@ function makeDeviceState(
     dr: color("done").r,
     dg: color("done").g,
     db: color("done").b,
+    wr: alertColor.r,
+    wg: alertColor.g,
+    wb: alertColor.b,
     nlc: presets.length,
     ...Object.fromEntries(
       padded.flatMap((preset, index) => [

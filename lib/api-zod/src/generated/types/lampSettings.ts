@@ -6,11 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AthkarWindow } from './athkarWindow';
+import type { LampSettingsAsrMethod } from './lampSettingsAsrMethod';
 import type { LampSettingsColors } from './lampSettingsColors';
 import type { LampSettingsPreviewRing } from './lampSettingsPreviewRing';
 import type { LampSettingsWarningMinutes } from './lampSettingsWarningMinutes';
 import type { NormalLampPreset } from './normalLampPreset';
 import type { RgbColor } from './rgbColor';
+import type { SavedColorPalette } from './savedColorPalette';
 
 export interface LampSettings {
   id: string;
@@ -21,6 +23,7 @@ export interface LampSettings {
   /** @nullable */
   longitude?: number | null;
   calculationMethod: number;
+  asrMethod: LampSettingsAsrMethod;
   /** @nullable */
   timezone?: string | null;
   warningMinutes: LampSettingsWarningMinutes;
@@ -38,5 +41,7 @@ export interface LampSettings {
      * @maxItems 5
      */
   normalPresets: NormalLampPreset[];
+  /** @maxItems 12 */
+  savedPalettes: SavedColorPalette[];
   updatedAt: Date;
 }
