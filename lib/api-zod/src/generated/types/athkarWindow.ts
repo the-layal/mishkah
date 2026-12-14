@@ -25,4 +25,9 @@ export interface AthkarWindow {
   endOffset: number;
   startTime: string;
   endTime: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  timeZone?: string;
 }

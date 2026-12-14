@@ -75,6 +75,11 @@ export interface AthkarWindow {
   endOffset: number;
   startTime: string;
   endTime: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  timeZone?: string;
 }
 
 export type NormalLampPreset = RgbColor & {
@@ -84,6 +89,53 @@ export type NormalLampPreset = RgbColor & {
      */
   name: string;
 };
+
+export interface LightSchedule {
+  /** @pattern ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$ */
+  startTime: string;
+  /** @pattern ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$ */
+  endTime: string;
+  /**
+     * @minimum 0
+     * @maximum 4
+     */
+  presetIndex: number;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  timeZone: string;
+}
+
+export interface PersonalNotification {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  /** @pattern ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$ */
+  startTime: string;
+  /** @pattern ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$ */
+  endTime: string;
+  /**
+     * @minItems 1
+     * @maxItems 7
+     * @items.minimum 0
+     * @items.maximum 6
+     */
+  daysOfWeek: number[];
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  timeZone: string;
+  supersedesAthkar: boolean;
+}
 
 export type SavedColorPaletteColors = {[key: string]: RgbColor};
 
@@ -109,6 +161,15 @@ export const LampSettingsAsrMethod = {
   NUMBER_1: 1,
 } as const;
 
+export type LampSettingsLatitudeAdjustmentMethod = typeof LampSettingsLatitudeAdjustmentMethod[keyof typeof LampSettingsLatitudeAdjustmentMethod];
+
+
+export const LampSettingsLatitudeAdjustmentMethod = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+  NUMBER_3: 3,
+} as const;
+
 export type LampSettingsWarningMinutes = typeof LampSettingsWarningMinutes[keyof typeof LampSettingsWarningMinutes];
 
 
@@ -131,6 +192,34 @@ export const LampSettingsPreviewRing = {
 
 export type LampSettingsColors = {[key: string]: RgbColor};
 
+export interface PrayerOffsets {
+  /**
+     * @minimum -720
+     * @maximum 720
+     */
+  Fajr: number;
+  /**
+     * @minimum -720
+     * @maximum 720
+     */
+  Dhuhr: number;
+  /**
+     * @minimum -720
+     * @maximum 720
+     */
+  Asr: number;
+  /**
+     * @minimum -720
+     * @maximum 720
+     */
+  Maghrib: number;
+  /**
+     * @minimum -720
+     * @maximum 720
+     */
+  Isha: number;
+}
+
 export interface LampSettings {
   id: string;
   /** @nullable */
@@ -141,12 +230,10 @@ export interface LampSettings {
   longitude?: number | null;
   calculationMethod: number;
   asrMethod: LampSettingsAsrMethod;
+  latitudeAdjustmentMethod: LampSettingsLatitudeAdjustmentMethod;
+  use24HourTime: boolean;
   prayerOffsetEnabled: boolean;
-  /**
-     * @minimum -720
-     * @maximum 720
-     */
-  prayerOffsetMinutes: number;
+  prayerOffsets: PrayerOffsets;
   /** @nullable */
   timezone?: string | null;
   warningMinutes: LampSettingsWarningMinutes;
@@ -167,6 +254,10 @@ export interface LampSettings {
      */
   normalPresets: NormalLampPreset[];
   /** @maxItems 12 */
+  lightSchedules: LightSchedule[];
+  /** @maxItems 12 */
+  personalNotifications: PersonalNotification[];
+  /** @maxItems 12 */
   savedPalettes: SavedColorPalette[];
   updatedAt: string;
 }
@@ -177,6 +268,15 @@ export type LampSettingsInputAsrMethod = typeof LampSettingsInputAsrMethod[keyof
 export const LampSettingsInputAsrMethod = {
   NUMBER_0: 0,
   NUMBER_1: 1,
+} as const;
+
+export type LampSettingsInputLatitudeAdjustmentMethod = typeof LampSettingsInputLatitudeAdjustmentMethod[keyof typeof LampSettingsInputLatitudeAdjustmentMethod];
+
+
+export const LampSettingsInputLatitudeAdjustmentMethod = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+  NUMBER_3: 3,
 } as const;
 
 export type LampSettingsInputWarningMinutes = typeof LampSettingsInputWarningMinutes[keyof typeof LampSettingsInputWarningMinutes];
@@ -210,12 +310,10 @@ export interface LampSettingsInput {
   longitude?: number | null;
   calculationMethod: number;
   asrMethod: LampSettingsInputAsrMethod;
+  latitudeAdjustmentMethod: LampSettingsInputLatitudeAdjustmentMethod;
+  use24HourTime: boolean;
   prayerOffsetEnabled: boolean;
-  /**
-     * @minimum -720
-     * @maximum 720
-     */
-  prayerOffsetMinutes: number;
+  prayerOffsets: PrayerOffsets;
   /** @nullable */
   timezone?: string | null;
   warningMinutes: LampSettingsInputWarningMinutes;
@@ -236,6 +334,10 @@ export interface LampSettingsInput {
      */
   normalPresets: NormalLampPreset[];
   /** @maxItems 12 */
+  lightSchedules: LightSchedule[];
+  /** @maxItems 12 */
+  personalNotifications: PersonalNotification[];
+  /** @maxItems 12 */
   savedPalettes: SavedColorPalette[];
 }
 
@@ -245,6 +347,7 @@ export type LampHistoryEntryCategory = typeof LampHistoryEntryCategory[keyof typ
 export const LampHistoryEntryCategory = {
   prayer: 'prayer',
   athkar: 'athkar',
+  personal: 'personal',
 } as const;
 
 export type LampHistoryEntrySource = typeof LampHistoryEntrySource[keyof typeof LampHistoryEntrySource];
@@ -270,6 +373,7 @@ export type LampHistoryInputCategory = typeof LampHistoryInputCategory[keyof typ
 export const LampHistoryInputCategory = {
   prayer: 'prayer',
   athkar: 'athkar',
+  personal: 'personal',
 } as const;
 
 export type LampHistoryInputSource = typeof LampHistoryInputSource[keyof typeof LampHistoryInputSource];
@@ -564,6 +668,10 @@ export type GetLampHistoryParams = {
    * @maximum 100
    */
   limit?: number;
+  /** Include completions on or after this timestamp. Date-bounded requests are not limited. */
+  from?: string;
+  /** Include completions on or before this timestamp. Date-bounded requests are not limited. */
+  to?: string;
 };
 
 export type CreateLampHistoryEntryParams = {

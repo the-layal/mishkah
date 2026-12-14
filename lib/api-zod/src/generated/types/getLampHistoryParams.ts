@@ -20,4 +20,8 @@ export type GetLampHistoryParams = {
    * @maximum 100
    */
   limit?: number;
+  /** Include completions on or after this timestamp. Date-bounded requests are not limited. */
+  from?: Date;
+  /** Include completions on or before this timestamp. Date-bounded requests are not limited. */
+  to?: Date;
 };

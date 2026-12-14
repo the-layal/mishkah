@@ -8,9 +8,13 @@
 import type { AthkarWindow } from './athkarWindow';
 import type { LampSettingsInputAsrMethod } from './lampSettingsInputAsrMethod';
 import type { LampSettingsInputColors } from './lampSettingsInputColors';
+import type { LampSettingsInputLatitudeAdjustmentMethod } from './lampSettingsInputLatitudeAdjustmentMethod';
 import type { LampSettingsInputPreviewRing } from './lampSettingsInputPreviewRing';
 import type { LampSettingsInputWarningMinutes } from './lampSettingsInputWarningMinutes';
+import type { LightSchedule } from './lightSchedule';
 import type { NormalLampPreset } from './normalLampPreset';
+import type { PersonalNotification } from './personalNotification';
+import type { PrayerOffsets } from './prayerOffsets';
 import type { RgbColor } from './rgbColor';
 import type { SavedColorPalette } from './savedColorPalette';
 
@@ -23,12 +27,10 @@ export interface LampSettingsInput {
   longitude?: number | null;
   calculationMethod: number;
   asrMethod: LampSettingsInputAsrMethod;
+  latitudeAdjustmentMethod: LampSettingsInputLatitudeAdjustmentMethod;
+  use24HourTime: boolean;
   prayerOffsetEnabled: boolean;
-  /**
-     * @minimum -720
-     * @maximum 720
-     */
-  prayerOffsetMinutes: number;
+  prayerOffsets: PrayerOffsets;
   /** @nullable */
   timezone?: string | null;
   warningMinutes: LampSettingsInputWarningMinutes;
@@ -48,6 +50,10 @@ export interface LampSettingsInput {
      * @maxItems 5
      */
   normalPresets: NormalLampPreset[];
+  /** @maxItems 12 */
+  lightSchedules: LightSchedule[];
+  /** @maxItems 12 */
+  personalNotifications: PersonalNotification[];
   /** @maxItems 12 */
   savedPalettes: SavedColorPalette[];
 }

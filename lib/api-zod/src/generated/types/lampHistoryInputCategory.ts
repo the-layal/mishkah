@@ -12,4 +12,5 @@ export type LampHistoryInputCategory = typeof LampHistoryInputCategory[keyof typ
 export const LampHistoryInputCategory = {
   prayer: 'prayer',
   athkar: 'athkar',
+  personal: 'personal',
 } as const;

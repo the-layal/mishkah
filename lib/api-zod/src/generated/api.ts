@@ -32,8 +32,20 @@ export const GetLampSettingsQueryParams = zod.object({
   "lamp": zod.coerce.string().min(getLampSettingsQueryLampMin).max(getLampSettingsQueryLampMax).regex(getLampSettingsQueryLampRegExp).default(getLampSettingsQueryLampDefault).describe('Lamp identifier; defaults to lamp_01 for quick testing.')
 })
 
-export const getLampSettingsResponsePrayerOffsetMinutesMin = -720;
-export const getLampSettingsResponsePrayerOffsetMinutesMax = 720;
+export const getLampSettingsResponsePrayerOffsetsFajrMin = -720;
+export const getLampSettingsResponsePrayerOffsetsFajrMax = 720;
+
+export const getLampSettingsResponsePrayerOffsetsDhuhrMin = -720;
+export const getLampSettingsResponsePrayerOffsetsDhuhrMax = 720;
+
+export const getLampSettingsResponsePrayerOffsetsAsrMin = -720;
+export const getLampSettingsResponsePrayerOffsetsAsrMax = 720;
+
+export const getLampSettingsResponsePrayerOffsetsMaghribMin = -720;
+export const getLampSettingsResponsePrayerOffsetsMaghribMax = 720;
+
+export const getLampSettingsResponsePrayerOffsetsIshaMin = -720;
+export const getLampSettingsResponsePrayerOffsetsIshaMax = 720;
 
 export const getLampSettingsResponseDemoTopRMin = 0;
 export const getLampSettingsResponseDemoTopRMax = 255;
@@ -68,11 +80,17 @@ export const getLampSettingsResponseMorningWindowStartOffsetMax = 720;
 export const getLampSettingsResponseMorningWindowEndOffsetMin = -720;
 export const getLampSettingsResponseMorningWindowEndOffsetMax = 720;
 
+export const getLampSettingsResponseMorningWindowTimeZoneMin = 1;
+export const getLampSettingsResponseMorningWindowTimeZoneMax = 64;
+
 export const getLampSettingsResponseEveningWindowStartOffsetMin = -720;
 export const getLampSettingsResponseEveningWindowStartOffsetMax = 720;
 
 export const getLampSettingsResponseEveningWindowEndOffsetMin = -720;
 export const getLampSettingsResponseEveningWindowEndOffsetMax = 720;
+
+export const getLampSettingsResponseEveningWindowTimeZoneMin = 1;
+export const getLampSettingsResponseEveningWindowTimeZoneMax = 64;
 
 export const getLampSettingsResponseNormalPresetsItemOneRMin = 0;
 export const getLampSettingsResponseNormalPresetsItemOneRMax = 255;
@@ -88,6 +106,35 @@ export const getLampSettingsResponseNormalPresetsItemTwoNameMax = 40;
 
 export const getLampSettingsResponseNormalPresetsMin = 1;
 export const getLampSettingsResponseNormalPresetsMax = 5;
+
+export const getLampSettingsResponseLightSchedulesItemStartTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getLampSettingsResponseLightSchedulesItemEndTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getLampSettingsResponseLightSchedulesItemPresetIndexMin = 0;
+export const getLampSettingsResponseLightSchedulesItemPresetIndexMax = 4;
+
+export const getLampSettingsResponseLightSchedulesItemTimeZoneMin = 1;
+export const getLampSettingsResponseLightSchedulesItemTimeZoneMax = 64;
+
+export const getLampSettingsResponseLightSchedulesMax = 12;
+
+export const getLampSettingsResponsePersonalNotificationsItemIdMin = 1;
+export const getLampSettingsResponsePersonalNotificationsItemIdMax = 64;
+
+export const getLampSettingsResponsePersonalNotificationsItemNameMin = 1;
+export const getLampSettingsResponsePersonalNotificationsItemNameMax = 60;
+
+export const getLampSettingsResponsePersonalNotificationsItemStartTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getLampSettingsResponsePersonalNotificationsItemEndTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getLampSettingsResponsePersonalNotificationsItemDaysOfWeekItemMin = 0;
+export const getLampSettingsResponsePersonalNotificationsItemDaysOfWeekItemMax = 6;
+
+export const getLampSettingsResponsePersonalNotificationsItemDaysOfWeekMin = 1;
+export const getLampSettingsResponsePersonalNotificationsItemDaysOfWeekMax = 7;
+
+export const getLampSettingsResponsePersonalNotificationsItemTimeZoneMin = 1;
+export const getLampSettingsResponsePersonalNotificationsItemTimeZoneMax = 64;
+
+export const getLampSettingsResponsePersonalNotificationsMax = 12;
 
 export const getLampSettingsResponseSavedPalettesItemIdMin = 1;
 export const getLampSettingsResponseSavedPalettesItemIdMax = 64;
@@ -115,8 +162,16 @@ export const GetLampSettingsResponse = zod.object({
   "longitude": zod.number().nullish(),
   "calculationMethod": zod.int(),
   "asrMethod": zod.union([zod.literal(0),zod.literal(1)]),
+  "latitudeAdjustmentMethod": zod.union([zod.literal(1),zod.literal(2),zod.literal(3)]),
+  "use24HourTime": zod.boolean(),
   "prayerOffsetEnabled": zod.boolean(),
-  "prayerOffsetMinutes": zod.int().min(getLampSettingsResponsePrayerOffsetMinutesMin).max(getLampSettingsResponsePrayerOffsetMinutesMax),
+  "prayerOffsets": zod.object({
+  "Fajr": zod.int().min(getLampSettingsResponsePrayerOffsetsFajrMin).max(getLampSettingsResponsePrayerOffsetsFajrMax),
+  "Dhuhr": zod.int().min(getLampSettingsResponsePrayerOffsetsDhuhrMin).max(getLampSettingsResponsePrayerOffsetsDhuhrMax),
+  "Asr": zod.int().min(getLampSettingsResponsePrayerOffsetsAsrMin).max(getLampSettingsResponsePrayerOffsetsAsrMax),
+  "Maghrib": zod.int().min(getLampSettingsResponsePrayerOffsetsMaghribMin).max(getLampSettingsResponsePrayerOffsetsMaghribMax),
+  "Isha": zod.int().min(getLampSettingsResponsePrayerOffsetsIshaMin).max(getLampSettingsResponsePrayerOffsetsIshaMax)
+}),
   "timezone": zod.string().nullish(),
   "warningMinutes": zod.union([zod.literal(0),zod.literal(15),zod.literal(20),zod.literal(25),zod.literal(30)]),
   "prayerNotificationsEnabled": zod.boolean(),
@@ -147,7 +202,8 @@ export const GetLampSettingsResponse = zod.object({
   "endAnchor": zod.enum(['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']),
   "endOffset": zod.int().min(getLampSettingsResponseMorningWindowEndOffsetMin).max(getLampSettingsResponseMorningWindowEndOffsetMax),
   "startTime": zod.string(),
-  "endTime": zod.string()
+  "endTime": zod.string(),
+  "timeZone": zod.string().min(getLampSettingsResponseMorningWindowTimeZoneMin).max(getLampSettingsResponseMorningWindowTimeZoneMax).optional()
 }),
   "eveningWindow": zod.object({
   "mode": zod.enum(['anchors', 'clock']),
@@ -156,7 +212,8 @@ export const GetLampSettingsResponse = zod.object({
   "endAnchor": zod.enum(['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']),
   "endOffset": zod.int().min(getLampSettingsResponseEveningWindowEndOffsetMin).max(getLampSettingsResponseEveningWindowEndOffsetMax),
   "startTime": zod.string(),
-  "endTime": zod.string()
+  "endTime": zod.string(),
+  "timeZone": zod.string().min(getLampSettingsResponseEveningWindowTimeZoneMin).max(getLampSettingsResponseEveningWindowTimeZoneMax).optional()
 }),
   "normalPresets": zod.array(zod.object({
   "r": zod.int().min(getLampSettingsResponseNormalPresetsItemOneRMin).max(getLampSettingsResponseNormalPresetsItemOneRMax),
@@ -165,6 +222,21 @@ export const GetLampSettingsResponse = zod.object({
 }).and(zod.object({
   "name": zod.string().min(getLampSettingsResponseNormalPresetsItemTwoNameMin).max(getLampSettingsResponseNormalPresetsItemTwoNameMax)
 }))).min(getLampSettingsResponseNormalPresetsMin).max(getLampSettingsResponseNormalPresetsMax),
+  "lightSchedules": zod.array(zod.object({
+  "startTime": zod.string().regex(getLampSettingsResponseLightSchedulesItemStartTimeRegExp),
+  "endTime": zod.string().regex(getLampSettingsResponseLightSchedulesItemEndTimeRegExp),
+  "presetIndex": zod.int().min(getLampSettingsResponseLightSchedulesItemPresetIndexMin).max(getLampSettingsResponseLightSchedulesItemPresetIndexMax),
+  "timeZone": zod.string().min(getLampSettingsResponseLightSchedulesItemTimeZoneMin).max(getLampSettingsResponseLightSchedulesItemTimeZoneMax)
+})).max(getLampSettingsResponseLightSchedulesMax),
+  "personalNotifications": zod.array(zod.object({
+  "id": zod.string().min(getLampSettingsResponsePersonalNotificationsItemIdMin).max(getLampSettingsResponsePersonalNotificationsItemIdMax),
+  "name": zod.string().min(getLampSettingsResponsePersonalNotificationsItemNameMin).max(getLampSettingsResponsePersonalNotificationsItemNameMax),
+  "startTime": zod.string().regex(getLampSettingsResponsePersonalNotificationsItemStartTimeRegExp),
+  "endTime": zod.string().regex(getLampSettingsResponsePersonalNotificationsItemEndTimeRegExp),
+  "daysOfWeek": zod.array(zod.int().min(getLampSettingsResponsePersonalNotificationsItemDaysOfWeekItemMin).max(getLampSettingsResponsePersonalNotificationsItemDaysOfWeekItemMax)).min(getLampSettingsResponsePersonalNotificationsItemDaysOfWeekMin).max(getLampSettingsResponsePersonalNotificationsItemDaysOfWeekMax),
+  "timeZone": zod.string().min(getLampSettingsResponsePersonalNotificationsItemTimeZoneMin).max(getLampSettingsResponsePersonalNotificationsItemTimeZoneMax),
+  "supersedesAthkar": zod.boolean()
+})).max(getLampSettingsResponsePersonalNotificationsMax),
   "savedPalettes": zod.array(zod.object({
   "id": zod.string().min(getLampSettingsResponseSavedPalettesItemIdMin).max(getLampSettingsResponseSavedPalettesItemIdMax),
   "name": zod.string().min(getLampSettingsResponseSavedPalettesItemNameMin).max(getLampSettingsResponseSavedPalettesItemNameMax),
@@ -193,8 +265,20 @@ export const SaveLampSettingsQueryParams = zod.object({
   "lamp": zod.coerce.string().min(saveLampSettingsQueryLampMin).max(saveLampSettingsQueryLampMax).regex(saveLampSettingsQueryLampRegExp).default(saveLampSettingsQueryLampDefault).describe('Lamp identifier; defaults to lamp_01 for quick testing.')
 })
 
-export const saveLampSettingsBodyPrayerOffsetMinutesMin = -720;
-export const saveLampSettingsBodyPrayerOffsetMinutesMax = 720;
+export const saveLampSettingsBodyPrayerOffsetsFajrMin = -720;
+export const saveLampSettingsBodyPrayerOffsetsFajrMax = 720;
+
+export const saveLampSettingsBodyPrayerOffsetsDhuhrMin = -720;
+export const saveLampSettingsBodyPrayerOffsetsDhuhrMax = 720;
+
+export const saveLampSettingsBodyPrayerOffsetsAsrMin = -720;
+export const saveLampSettingsBodyPrayerOffsetsAsrMax = 720;
+
+export const saveLampSettingsBodyPrayerOffsetsMaghribMin = -720;
+export const saveLampSettingsBodyPrayerOffsetsMaghribMax = 720;
+
+export const saveLampSettingsBodyPrayerOffsetsIshaMin = -720;
+export const saveLampSettingsBodyPrayerOffsetsIshaMax = 720;
 
 export const saveLampSettingsBodyDemoTopRMin = 0;
 export const saveLampSettingsBodyDemoTopRMax = 255;
@@ -229,11 +313,17 @@ export const saveLampSettingsBodyMorningWindowStartOffsetMax = 720;
 export const saveLampSettingsBodyMorningWindowEndOffsetMin = -720;
 export const saveLampSettingsBodyMorningWindowEndOffsetMax = 720;
 
+export const saveLampSettingsBodyMorningWindowTimeZoneMin = 1;
+export const saveLampSettingsBodyMorningWindowTimeZoneMax = 64;
+
 export const saveLampSettingsBodyEveningWindowStartOffsetMin = -720;
 export const saveLampSettingsBodyEveningWindowStartOffsetMax = 720;
 
 export const saveLampSettingsBodyEveningWindowEndOffsetMin = -720;
 export const saveLampSettingsBodyEveningWindowEndOffsetMax = 720;
+
+export const saveLampSettingsBodyEveningWindowTimeZoneMin = 1;
+export const saveLampSettingsBodyEveningWindowTimeZoneMax = 64;
 
 export const saveLampSettingsBodyNormalPresetsItemOneRMin = 0;
 export const saveLampSettingsBodyNormalPresetsItemOneRMax = 255;
@@ -249,6 +339,35 @@ export const saveLampSettingsBodyNormalPresetsItemTwoNameMax = 40;
 
 export const saveLampSettingsBodyNormalPresetsMin = 1;
 export const saveLampSettingsBodyNormalPresetsMax = 5;
+
+export const saveLampSettingsBodyLightSchedulesItemStartTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveLampSettingsBodyLightSchedulesItemEndTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveLampSettingsBodyLightSchedulesItemPresetIndexMin = 0;
+export const saveLampSettingsBodyLightSchedulesItemPresetIndexMax = 4;
+
+export const saveLampSettingsBodyLightSchedulesItemTimeZoneMin = 1;
+export const saveLampSettingsBodyLightSchedulesItemTimeZoneMax = 64;
+
+export const saveLampSettingsBodyLightSchedulesMax = 12;
+
+export const saveLampSettingsBodyPersonalNotificationsItemIdMin = 1;
+export const saveLampSettingsBodyPersonalNotificationsItemIdMax = 64;
+
+export const saveLampSettingsBodyPersonalNotificationsItemNameMin = 1;
+export const saveLampSettingsBodyPersonalNotificationsItemNameMax = 60;
+
+export const saveLampSettingsBodyPersonalNotificationsItemStartTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveLampSettingsBodyPersonalNotificationsItemEndTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveLampSettingsBodyPersonalNotificationsItemDaysOfWeekItemMin = 0;
+export const saveLampSettingsBodyPersonalNotificationsItemDaysOfWeekItemMax = 6;
+
+export const saveLampSettingsBodyPersonalNotificationsItemDaysOfWeekMin = 1;
+export const saveLampSettingsBodyPersonalNotificationsItemDaysOfWeekMax = 7;
+
+export const saveLampSettingsBodyPersonalNotificationsItemTimeZoneMin = 1;
+export const saveLampSettingsBodyPersonalNotificationsItemTimeZoneMax = 64;
+
+export const saveLampSettingsBodyPersonalNotificationsMax = 12;
 
 export const saveLampSettingsBodySavedPalettesItemIdMin = 1;
 export const saveLampSettingsBodySavedPalettesItemIdMax = 64;
@@ -275,8 +394,16 @@ export const SaveLampSettingsBody = zod.object({
   "longitude": zod.number().nullish(),
   "calculationMethod": zod.int(),
   "asrMethod": zod.union([zod.literal(0),zod.literal(1)]),
+  "latitudeAdjustmentMethod": zod.union([zod.literal(1),zod.literal(2),zod.literal(3)]),
+  "use24HourTime": zod.boolean(),
   "prayerOffsetEnabled": zod.boolean(),
-  "prayerOffsetMinutes": zod.int().min(saveLampSettingsBodyPrayerOffsetMinutesMin).max(saveLampSettingsBodyPrayerOffsetMinutesMax),
+  "prayerOffsets": zod.object({
+  "Fajr": zod.int().min(saveLampSettingsBodyPrayerOffsetsFajrMin).max(saveLampSettingsBodyPrayerOffsetsFajrMax),
+  "Dhuhr": zod.int().min(saveLampSettingsBodyPrayerOffsetsDhuhrMin).max(saveLampSettingsBodyPrayerOffsetsDhuhrMax),
+  "Asr": zod.int().min(saveLampSettingsBodyPrayerOffsetsAsrMin).max(saveLampSettingsBodyPrayerOffsetsAsrMax),
+  "Maghrib": zod.int().min(saveLampSettingsBodyPrayerOffsetsMaghribMin).max(saveLampSettingsBodyPrayerOffsetsMaghribMax),
+  "Isha": zod.int().min(saveLampSettingsBodyPrayerOffsetsIshaMin).max(saveLampSettingsBodyPrayerOffsetsIshaMax)
+}),
   "timezone": zod.string().nullish(),
   "warningMinutes": zod.union([zod.literal(0),zod.literal(15),zod.literal(20),zod.literal(25),zod.literal(30)]),
   "prayerNotificationsEnabled": zod.boolean(),
@@ -307,7 +434,8 @@ export const SaveLampSettingsBody = zod.object({
   "endAnchor": zod.enum(['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']),
   "endOffset": zod.int().min(saveLampSettingsBodyMorningWindowEndOffsetMin).max(saveLampSettingsBodyMorningWindowEndOffsetMax),
   "startTime": zod.string(),
-  "endTime": zod.string()
+  "endTime": zod.string(),
+  "timeZone": zod.string().min(saveLampSettingsBodyMorningWindowTimeZoneMin).max(saveLampSettingsBodyMorningWindowTimeZoneMax).optional()
 }),
   "eveningWindow": zod.object({
   "mode": zod.enum(['anchors', 'clock']),
@@ -316,7 +444,8 @@ export const SaveLampSettingsBody = zod.object({
   "endAnchor": zod.enum(['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']),
   "endOffset": zod.int().min(saveLampSettingsBodyEveningWindowEndOffsetMin).max(saveLampSettingsBodyEveningWindowEndOffsetMax),
   "startTime": zod.string(),
-  "endTime": zod.string()
+  "endTime": zod.string(),
+  "timeZone": zod.string().min(saveLampSettingsBodyEveningWindowTimeZoneMin).max(saveLampSettingsBodyEveningWindowTimeZoneMax).optional()
 }),
   "normalPresets": zod.array(zod.object({
   "r": zod.int().min(saveLampSettingsBodyNormalPresetsItemOneRMin).max(saveLampSettingsBodyNormalPresetsItemOneRMax),
@@ -325,6 +454,21 @@ export const SaveLampSettingsBody = zod.object({
 }).and(zod.object({
   "name": zod.string().min(saveLampSettingsBodyNormalPresetsItemTwoNameMin).max(saveLampSettingsBodyNormalPresetsItemTwoNameMax)
 }))).min(saveLampSettingsBodyNormalPresetsMin).max(saveLampSettingsBodyNormalPresetsMax),
+  "lightSchedules": zod.array(zod.object({
+  "startTime": zod.string().regex(saveLampSettingsBodyLightSchedulesItemStartTimeRegExp),
+  "endTime": zod.string().regex(saveLampSettingsBodyLightSchedulesItemEndTimeRegExp),
+  "presetIndex": zod.int().min(saveLampSettingsBodyLightSchedulesItemPresetIndexMin).max(saveLampSettingsBodyLightSchedulesItemPresetIndexMax),
+  "timeZone": zod.string().min(saveLampSettingsBodyLightSchedulesItemTimeZoneMin).max(saveLampSettingsBodyLightSchedulesItemTimeZoneMax)
+})).max(saveLampSettingsBodyLightSchedulesMax),
+  "personalNotifications": zod.array(zod.object({
+  "id": zod.string().min(saveLampSettingsBodyPersonalNotificationsItemIdMin).max(saveLampSettingsBodyPersonalNotificationsItemIdMax),
+  "name": zod.string().min(saveLampSettingsBodyPersonalNotificationsItemNameMin).max(saveLampSettingsBodyPersonalNotificationsItemNameMax),
+  "startTime": zod.string().regex(saveLampSettingsBodyPersonalNotificationsItemStartTimeRegExp),
+  "endTime": zod.string().regex(saveLampSettingsBodyPersonalNotificationsItemEndTimeRegExp),
+  "daysOfWeek": zod.array(zod.int().min(saveLampSettingsBodyPersonalNotificationsItemDaysOfWeekItemMin).max(saveLampSettingsBodyPersonalNotificationsItemDaysOfWeekItemMax)).min(saveLampSettingsBodyPersonalNotificationsItemDaysOfWeekMin).max(saveLampSettingsBodyPersonalNotificationsItemDaysOfWeekMax),
+  "timeZone": zod.string().min(saveLampSettingsBodyPersonalNotificationsItemTimeZoneMin).max(saveLampSettingsBodyPersonalNotificationsItemTimeZoneMax),
+  "supersedesAthkar": zod.boolean()
+})).max(saveLampSettingsBodyPersonalNotificationsMax),
   "savedPalettes": zod.array(zod.object({
   "id": zod.string().min(saveLampSettingsBodySavedPalettesItemIdMin).max(saveLampSettingsBodySavedPalettesItemIdMax),
   "name": zod.string().min(saveLampSettingsBodySavedPalettesItemNameMin).max(saveLampSettingsBodySavedPalettesItemNameMax),
@@ -336,8 +480,20 @@ export const SaveLampSettingsBody = zod.object({
 })).max(saveLampSettingsBodySavedPalettesMax)
 })
 
-export const saveLampSettingsResponsePrayerOffsetMinutesMin = -720;
-export const saveLampSettingsResponsePrayerOffsetMinutesMax = 720;
+export const saveLampSettingsResponsePrayerOffsetsFajrMin = -720;
+export const saveLampSettingsResponsePrayerOffsetsFajrMax = 720;
+
+export const saveLampSettingsResponsePrayerOffsetsDhuhrMin = -720;
+export const saveLampSettingsResponsePrayerOffsetsDhuhrMax = 720;
+
+export const saveLampSettingsResponsePrayerOffsetsAsrMin = -720;
+export const saveLampSettingsResponsePrayerOffsetsAsrMax = 720;
+
+export const saveLampSettingsResponsePrayerOffsetsMaghribMin = -720;
+export const saveLampSettingsResponsePrayerOffsetsMaghribMax = 720;
+
+export const saveLampSettingsResponsePrayerOffsetsIshaMin = -720;
+export const saveLampSettingsResponsePrayerOffsetsIshaMax = 720;
 
 export const saveLampSettingsResponseDemoTopRMin = 0;
 export const saveLampSettingsResponseDemoTopRMax = 255;
@@ -372,11 +528,17 @@ export const saveLampSettingsResponseMorningWindowStartOffsetMax = 720;
 export const saveLampSettingsResponseMorningWindowEndOffsetMin = -720;
 export const saveLampSettingsResponseMorningWindowEndOffsetMax = 720;
 
+export const saveLampSettingsResponseMorningWindowTimeZoneMin = 1;
+export const saveLampSettingsResponseMorningWindowTimeZoneMax = 64;
+
 export const saveLampSettingsResponseEveningWindowStartOffsetMin = -720;
 export const saveLampSettingsResponseEveningWindowStartOffsetMax = 720;
 
 export const saveLampSettingsResponseEveningWindowEndOffsetMin = -720;
 export const saveLampSettingsResponseEveningWindowEndOffsetMax = 720;
+
+export const saveLampSettingsResponseEveningWindowTimeZoneMin = 1;
+export const saveLampSettingsResponseEveningWindowTimeZoneMax = 64;
 
 export const saveLampSettingsResponseNormalPresetsItemOneRMin = 0;
 export const saveLampSettingsResponseNormalPresetsItemOneRMax = 255;
@@ -392,6 +554,35 @@ export const saveLampSettingsResponseNormalPresetsItemTwoNameMax = 40;
 
 export const saveLampSettingsResponseNormalPresetsMin = 1;
 export const saveLampSettingsResponseNormalPresetsMax = 5;
+
+export const saveLampSettingsResponseLightSchedulesItemStartTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveLampSettingsResponseLightSchedulesItemEndTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveLampSettingsResponseLightSchedulesItemPresetIndexMin = 0;
+export const saveLampSettingsResponseLightSchedulesItemPresetIndexMax = 4;
+
+export const saveLampSettingsResponseLightSchedulesItemTimeZoneMin = 1;
+export const saveLampSettingsResponseLightSchedulesItemTimeZoneMax = 64;
+
+export const saveLampSettingsResponseLightSchedulesMax = 12;
+
+export const saveLampSettingsResponsePersonalNotificationsItemIdMin = 1;
+export const saveLampSettingsResponsePersonalNotificationsItemIdMax = 64;
+
+export const saveLampSettingsResponsePersonalNotificationsItemNameMin = 1;
+export const saveLampSettingsResponsePersonalNotificationsItemNameMax = 60;
+
+export const saveLampSettingsResponsePersonalNotificationsItemStartTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveLampSettingsResponsePersonalNotificationsItemEndTimeRegExp = new RegExp('^(?:[01][0-9]|2[0-3]):[0-5][0-9]$');
+export const saveLampSettingsResponsePersonalNotificationsItemDaysOfWeekItemMin = 0;
+export const saveLampSettingsResponsePersonalNotificationsItemDaysOfWeekItemMax = 6;
+
+export const saveLampSettingsResponsePersonalNotificationsItemDaysOfWeekMin = 1;
+export const saveLampSettingsResponsePersonalNotificationsItemDaysOfWeekMax = 7;
+
+export const saveLampSettingsResponsePersonalNotificationsItemTimeZoneMin = 1;
+export const saveLampSettingsResponsePersonalNotificationsItemTimeZoneMax = 64;
+
+export const saveLampSettingsResponsePersonalNotificationsMax = 12;
 
 export const saveLampSettingsResponseSavedPalettesItemIdMin = 1;
 export const saveLampSettingsResponseSavedPalettesItemIdMax = 64;
@@ -419,8 +610,16 @@ export const SaveLampSettingsResponse = zod.object({
   "longitude": zod.number().nullish(),
   "calculationMethod": zod.int(),
   "asrMethod": zod.union([zod.literal(0),zod.literal(1)]),
+  "latitudeAdjustmentMethod": zod.union([zod.literal(1),zod.literal(2),zod.literal(3)]),
+  "use24HourTime": zod.boolean(),
   "prayerOffsetEnabled": zod.boolean(),
-  "prayerOffsetMinutes": zod.int().min(saveLampSettingsResponsePrayerOffsetMinutesMin).max(saveLampSettingsResponsePrayerOffsetMinutesMax),
+  "prayerOffsets": zod.object({
+  "Fajr": zod.int().min(saveLampSettingsResponsePrayerOffsetsFajrMin).max(saveLampSettingsResponsePrayerOffsetsFajrMax),
+  "Dhuhr": zod.int().min(saveLampSettingsResponsePrayerOffsetsDhuhrMin).max(saveLampSettingsResponsePrayerOffsetsDhuhrMax),
+  "Asr": zod.int().min(saveLampSettingsResponsePrayerOffsetsAsrMin).max(saveLampSettingsResponsePrayerOffsetsAsrMax),
+  "Maghrib": zod.int().min(saveLampSettingsResponsePrayerOffsetsMaghribMin).max(saveLampSettingsResponsePrayerOffsetsMaghribMax),
+  "Isha": zod.int().min(saveLampSettingsResponsePrayerOffsetsIshaMin).max(saveLampSettingsResponsePrayerOffsetsIshaMax)
+}),
   "timezone": zod.string().nullish(),
   "warningMinutes": zod.union([zod.literal(0),zod.literal(15),zod.literal(20),zod.literal(25),zod.literal(30)]),
   "prayerNotificationsEnabled": zod.boolean(),
@@ -451,7 +650,8 @@ export const SaveLampSettingsResponse = zod.object({
   "endAnchor": zod.enum(['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']),
   "endOffset": zod.int().min(saveLampSettingsResponseMorningWindowEndOffsetMin).max(saveLampSettingsResponseMorningWindowEndOffsetMax),
   "startTime": zod.string(),
-  "endTime": zod.string()
+  "endTime": zod.string(),
+  "timeZone": zod.string().min(saveLampSettingsResponseMorningWindowTimeZoneMin).max(saveLampSettingsResponseMorningWindowTimeZoneMax).optional()
 }),
   "eveningWindow": zod.object({
   "mode": zod.enum(['anchors', 'clock']),
@@ -460,7 +660,8 @@ export const SaveLampSettingsResponse = zod.object({
   "endAnchor": zod.enum(['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']),
   "endOffset": zod.int().min(saveLampSettingsResponseEveningWindowEndOffsetMin).max(saveLampSettingsResponseEveningWindowEndOffsetMax),
   "startTime": zod.string(),
-  "endTime": zod.string()
+  "endTime": zod.string(),
+  "timeZone": zod.string().min(saveLampSettingsResponseEveningWindowTimeZoneMin).max(saveLampSettingsResponseEveningWindowTimeZoneMax).optional()
 }),
   "normalPresets": zod.array(zod.object({
   "r": zod.int().min(saveLampSettingsResponseNormalPresetsItemOneRMin).max(saveLampSettingsResponseNormalPresetsItemOneRMax),
@@ -469,6 +670,21 @@ export const SaveLampSettingsResponse = zod.object({
 }).and(zod.object({
   "name": zod.string().min(saveLampSettingsResponseNormalPresetsItemTwoNameMin).max(saveLampSettingsResponseNormalPresetsItemTwoNameMax)
 }))).min(saveLampSettingsResponseNormalPresetsMin).max(saveLampSettingsResponseNormalPresetsMax),
+  "lightSchedules": zod.array(zod.object({
+  "startTime": zod.string().regex(saveLampSettingsResponseLightSchedulesItemStartTimeRegExp),
+  "endTime": zod.string().regex(saveLampSettingsResponseLightSchedulesItemEndTimeRegExp),
+  "presetIndex": zod.int().min(saveLampSettingsResponseLightSchedulesItemPresetIndexMin).max(saveLampSettingsResponseLightSchedulesItemPresetIndexMax),
+  "timeZone": zod.string().min(saveLampSettingsResponseLightSchedulesItemTimeZoneMin).max(saveLampSettingsResponseLightSchedulesItemTimeZoneMax)
+})).max(saveLampSettingsResponseLightSchedulesMax),
+  "personalNotifications": zod.array(zod.object({
+  "id": zod.string().min(saveLampSettingsResponsePersonalNotificationsItemIdMin).max(saveLampSettingsResponsePersonalNotificationsItemIdMax),
+  "name": zod.string().min(saveLampSettingsResponsePersonalNotificationsItemNameMin).max(saveLampSettingsResponsePersonalNotificationsItemNameMax),
+  "startTime": zod.string().regex(saveLampSettingsResponsePersonalNotificationsItemStartTimeRegExp),
+  "endTime": zod.string().regex(saveLampSettingsResponsePersonalNotificationsItemEndTimeRegExp),
+  "daysOfWeek": zod.array(zod.int().min(saveLampSettingsResponsePersonalNotificationsItemDaysOfWeekItemMin).max(saveLampSettingsResponsePersonalNotificationsItemDaysOfWeekItemMax)).min(saveLampSettingsResponsePersonalNotificationsItemDaysOfWeekMin).max(saveLampSettingsResponsePersonalNotificationsItemDaysOfWeekMax),
+  "timeZone": zod.string().min(saveLampSettingsResponsePersonalNotificationsItemTimeZoneMin).max(saveLampSettingsResponsePersonalNotificationsItemTimeZoneMax),
+  "supersedesAthkar": zod.boolean()
+})).max(saveLampSettingsResponsePersonalNotificationsMax),
   "savedPalettes": zod.array(zod.object({
   "id": zod.string().min(saveLampSettingsResponseSavedPalettesItemIdMin).max(saveLampSettingsResponseSavedPalettesItemIdMax),
   "name": zod.string().min(saveLampSettingsResponseSavedPalettesItemNameMin).max(saveLampSettingsResponseSavedPalettesItemNameMax),
@@ -499,13 +715,15 @@ export const getLampHistoryQueryLimitMax = 100;
 
 export const GetLampHistoryQueryParams = zod.object({
   "lamp": zod.coerce.string().min(getLampHistoryQueryLampMin).max(getLampHistoryQueryLampMax).regex(getLampHistoryQueryLampRegExp).default(getLampHistoryQueryLampDefault).describe('Lamp identifier; defaults to lamp_01 for quick testing.'),
-  "limit": zod.coerce.number().int().min(getLampHistoryQueryLimitMin).max(getLampHistoryQueryLimitMax).default(getLampHistoryQueryLimitDefault)
+  "limit": zod.coerce.number().int().min(getLampHistoryQueryLimitMin).max(getLampHistoryQueryLimitMax).default(getLampHistoryQueryLimitDefault),
+  "from": zod.date().optional().describe('Include completions on or after this timestamp. Date-bounded requests are not limited.'),
+  "to": zod.date().optional().describe('Include completions on or before this timestamp. Date-bounded requests are not limited.')
 })
 
 export const GetLampHistoryResponseItem = zod.object({
   "id": zod.string(),
   "item": zod.string(),
-  "category": zod.enum(['prayer', 'athkar']),
+  "category": zod.enum(['prayer', 'athkar', 'personal']),
   "source": zod.enum(['Lamp Touch', 'NFC Keychain', 'App']),
   "completedAt": zod.coerce.date()
 })
@@ -534,7 +752,7 @@ export const createLampHistoryEntryBodyItemMax = 80;
 
 export const CreateLampHistoryEntryBody = zod.object({
   "item": zod.string().min(createLampHistoryEntryBodyItemMin).max(createLampHistoryEntryBodyItemMax),
-  "category": zod.enum(['prayer', 'athkar']),
+  "category": zod.enum(['prayer', 'athkar', 'personal']),
   "source": zod.enum(['Lamp Touch', 'NFC Keychain', 'App']),
   "completedAt": zod.coerce.date().optional()
 })
@@ -542,7 +760,7 @@ export const CreateLampHistoryEntryBody = zod.object({
 export const CreateLampHistoryEntryResponse = zod.object({
   "id": zod.string(),
   "item": zod.string(),
-  "category": zod.enum(['prayer', 'athkar']),
+  "category": zod.enum(['prayer', 'athkar', 'personal']),
   "source": zod.enum(['Lamp Touch', 'NFC Keychain', 'App']),
   "completedAt": zod.coerce.date()
 })
@@ -745,7 +963,7 @@ export const CompleteDeviceReminderBody = zod.object({
 export const CompleteDeviceReminderResponse = zod.object({
   "id": zod.string(),
   "item": zod.string(),
-  "category": zod.enum(['prayer', 'athkar']),
+  "category": zod.enum(['prayer', 'athkar', 'personal']),
   "source": zod.enum(['Lamp Touch', 'NFC Keychain', 'App']),
   "completedAt": zod.coerce.date()
 })

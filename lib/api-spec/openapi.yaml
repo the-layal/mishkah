@@ -76,6 +76,20 @@ paths:
             minimum: 1
             maximum: 100
             default: 30
+        - name: from
+          in: query
+          required: false
+          description: Include completions on or after this timestamp. Date-bounded requests are not limited.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: Include completions on or before this timestamp. Date-bounded requests are not limited.
+          schema:
+            type: string
+            format: date-time
       responses:
         "200":
           description: Recent completed reminders
@@ -195,6 +209,7 @@ components:
         endOffset: { type: integer, minimum: -720, maximum: 720 }
         startTime: { type: string }
         endTime: { type: string }
+        timeZone: { type: string, minLength: 1, maxLength: 64 }
       required: [mode, startAnchor, startOffset, endAnchor, endOffset, startTime, endTime]
     NormalLampPreset:
       allOf:
@@ -203,6 +218,29 @@ components:
           properties:
             name: { type: string, minLength: 1, maxLength: 40 }
           required: [name]
+    LightSchedule:
+      type: object
+      properties:
+        startTime: { type: string, pattern: '^(?:[01][0-9]|2[0-3]):[0-5][0-9]$' }
+        endTime: { type: string, pattern: '^(?:[01][0-9]|2[0-3]):[0-5][0-9]$' }
+        presetIndex: { type: integer, minimum: 0, maximum: 4 }
+        timeZone: { type: string, minLength: 1, maxLength: 64 }
+      required: [startTime, endTime, presetIndex, timeZone]
+    PersonalNotification:
+      type: object
+      properties:
+        id: { type: string, minLength: 1, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        startTime: { type: string, pattern: '^(?:[01][0-9]|2[0-3]):[0-5][0-9]$' }
+        endTime: { type: string, pattern: '^(?:[01][0-9]|2[0-3]):[0-5][0-9]$' }
+        daysOfWeek:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items: { type: integer, minimum: 0, maximum: 6 }
+        timeZone: { type: string, minLength: 1, maxLength: 64 }
+        supersedesAthkar: { type: boolean }
+      required: [id, name, startTime, endTime, daysOfWeek, timeZone, supersedesAthkar]
     SavedColorPalette:
       type: object
       properties:
@@ -222,8 +260,10 @@ components:
         longitude: { type: ["number", "null"] }
         calculationMethod: { type: integer }
         asrMethod: { type: integer, enum: [0, 1] }
+        latitudeAdjustmentMethod: { type: integer, enum: [1, 2, 3] }
+        use24HourTime: { type: boolean }
         prayerOffsetEnabled: { type: boolean }
-        prayerOffsetMinutes: { type: integer, minimum: -720, maximum: 720 }
+        prayerOffsets: { $ref: "#/components/schemas/PrayerOffsets" }
         timezone: { type: ["string", "null"] }
         warningMinutes: { type: integer, enum: [0, 15, 20, 25, 30] }
         prayerNotificationsEnabled: { type: boolean }
@@ -245,12 +285,20 @@ components:
           minItems: 1
           maxItems: 5
           items: { $ref: "#/components/schemas/NormalLampPreset" }
+        lightSchedules:
+          type: array
+          maxItems: 12
+          items: { $ref: "#/components/schemas/LightSchedule" }
+        personalNotifications:
+          type: array
+          maxItems: 12
+          items: { $ref: "#/components/schemas/PersonalNotification" }
         savedPalettes:
           type: array
           maxItems: 12
           items: { $ref: "#/components/schemas/SavedColorPalette" }
         updatedAt: { type: string, format: date-time }
-      required: [id, calculationMethod, asrMethod, prayerOffsetEnabled, prayerOffsetMinutes, warningMinutes, prayerNotificationsEnabled, athkarNotificationsEnabled, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets, savedPalettes, updatedAt]
+      required: [id, calculationMethod, asrMethod, latitudeAdjustmentMethod, use24HourTime, prayerOffsetEnabled, prayerOffsets, warningMinutes, prayerNotificationsEnabled, athkarNotificationsEnabled, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets, lightSchedules, personalNotifications, savedPalettes, updatedAt]
     LampSettingsInput:
       type: object
       properties:
@@ -259,8 +307,10 @@ components:
         longitude: { type: ["number", "null"] }
         calculationMethod: { type: integer }
         asrMethod: { type: integer, enum: [0, 1] }
+        latitudeAdjustmentMethod: { type: integer, enum: [1, 2, 3] }
+        use24HourTime: { type: boolean }
         prayerOffsetEnabled: { type: boolean }
-        prayerOffsetMinutes: { type: integer, minimum: -720, maximum: 720 }
+        prayerOffsets: { $ref: "#/components/schemas/PrayerOffsets" }
         timezone: { type: ["string", "null"] }
         warningMinutes: { type: integer, enum: [0, 15, 20, 25, 30] }
         prayerNotificationsEnabled: { type: boolean }
@@ -282,17 +332,34 @@ components:
           minItems: 1
           maxItems: 5
           items: { $ref: "#/components/schemas/NormalLampPreset" }
+        lightSchedules:
+          type: array
+          maxItems: 12
+          items: { $ref: "#/components/schemas/LightSchedule" }
+        personalNotifications:
+          type: array
+          maxItems: 12
+          items: { $ref: "#/components/schemas/PersonalNotification" }
         savedPalettes:
           type: array
           maxItems: 12
           items: { $ref: "#/components/schemas/SavedColorPalette" }
-      required: [calculationMethod, asrMethod, prayerOffsetEnabled, prayerOffsetMinutes, warningMinutes, prayerNotificationsEnabled, athkarNotificationsEnabled, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets, savedPalettes]
+      required: [calculationMethod, asrMethod, latitudeAdjustmentMethod, use24HourTime, prayerOffsetEnabled, prayerOffsets, warningMinutes, prayerNotificationsEnabled, athkarNotificationsEnabled, historyEnabled, countdownEnabled, demoMode, demoTop, demoBottom, previewRing, colors, morningWindow, eveningWindow, normalPresets, lightSchedules, personalNotifications, savedPalettes]
+    PrayerOffsets:
+      type: object
+      properties:
+        Fajr: { type: integer, minimum: -720, maximum: 720 }
+        Dhuhr: { type: integer, minimum: -720, maximum: 720 }
+        Asr: { type: integer, minimum: -720, maximum: 720 }
+        Maghrib: { type: integer, minimum: -720, maximum: 720 }
+        Isha: { type: integer, minimum: -720, maximum: 720 }
+      required: [Fajr, Dhuhr, Asr, Maghrib, Isha]
     LampHistoryEntry:
       type: object
       properties:
         id: { type: string }
         item: { type: string }
-        category: { type: string, enum: [prayer, athkar] }
+        category: { type: string, enum: [prayer, athkar, personal] }
         source: { type: string, enum: [Lamp Touch, NFC Keychain, App] }
         completedAt: { type: string, format: date-time }
       required: [id, item, category, source, completedAt]
@@ -300,7 +367,7 @@ components:
       type: object
       properties:
         item: { type: string, minLength: 1, maxLength: 80 }
-        category: { type: string, enum: [prayer, athkar] }
+        category: { type: string, enum: [prayer, athkar, personal] }
         source: { type: string, enum: [Lamp Touch, NFC Keychain, App] }
         completedAt: { type: string, format: date-time }
       required: [item, category, source]
