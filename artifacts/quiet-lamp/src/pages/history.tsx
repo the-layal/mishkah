@@ -62,9 +62,17 @@ function HistoryLog({
           <span className="subtle">{dayEntries.length} {dayEntries.length === 1 ? 'completion' : 'completions'}</span>
         </div>
         {dayEntries.map((entry) => (
-          <div className="history-row" key={entry.id} data-testid={`row-history-entry-${entry.id}`}>
+          <div
+            className={`history-row${entry.earlyCompletion ? ' history-row-early' : ''}`}
+            key={entry.id}
+            data-testid={`row-history-entry-${entry.id}`}
+          >
             <div>
-              <div className="label">{entry.item}</div>
+              <div className={`label${entry.earlyCompletion ? ' history-label-early' : ''}`}>
+                {entry.earlyCompletion ? <span className="history-early-emoji" aria-hidden="true">🎉</span> : null}
+                <span>{entry.item}</span>
+                {entry.earlyCompletion ? <span className="history-early-badge">Within 30m</span> : null}
+              </div>
               <div className="subtle history-meta">
                 {formatClockTime(new Date(entry.completedAt), use24HourTime)} · {entry.source}
               </div>

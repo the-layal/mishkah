@@ -92,6 +92,7 @@ type ActiveWindow = {
   item: string;
   category: "prayer" | "athkar" | "personal";
   colorKey: string;
+  startMinute?: number;
   endMinute: number;
   timeZone?: string;
   personalNotificationId?: string;
@@ -99,6 +100,18 @@ type ActiveWindow = {
   supersedesAthkar?: boolean;
   isCompleted?: boolean;
 };
+
+function isEarlyWindowCompletion(
+  window: ActiveWindow,
+  completedAt: Date,
+  fallbackTimezone: string,
+): boolean {
+  if (window.category === "personal" || window.startMinute == null) return false;
+  const timezone = window.timeZone ?? fallbackTimezone;
+  const minute = localMinute(completedAt, timezone);
+  const elapsed = ((minute - window.startMinute) % 1440 + 1440) % 1440;
+  return elapsed <= 30;
+}
 type Timings = Record<string, string>;
 type CachedTimings = { expiresAt: number; timings: Timings; timezone: string };
 const timingsCache = new Map<string, CachedTimings>();
@@ -414,6 +427,7 @@ async function activeWindows(
           item: name,
           category: "prayer",
           colorKey: name,
+          startMinute: start,
           endMinute: end,
           timeZone: timezone,
         });
@@ -442,6 +456,7 @@ async function activeWindows(
           item,
           category: "athkar",
           colorKey,
+          startMinute: normalizedStart,
           endMinute: normalizedEnd,
           timeZone: windowTimezone,
         });
@@ -626,13 +641,36 @@ router.post("/lamp/history", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  const completedAt = parsed.data.completedAt ?? new Date();
+  let earlyCompletion = false;
+  if (parsed.data.category === "prayer" || parsed.data.category === "athkar") {
+    if (typeof parsed.data.earlyCompletion === "boolean") {
+      earlyCompletion = parsed.data.earlyCompletion;
+    } else {
+      try {
+        const settings = await readSettings(lampId);
+        const active = await activeWindows(settings, completedAt);
+        const matched = active.windows.find(
+          (window) => window.category === parsed.data.category && window.item === parsed.data.item,
+        );
+        if (matched) {
+          earlyCompletion = isEarlyWindowCompletion(matched, completedAt, active.timezone);
+        }
+      } catch (error) {
+        req.log.warn({ err: error }, "Could not compute early completion status");
+      }
+    }
+  }
   const [entry] = await db
     .insert(lampHistoryTable)
     .values({
       id: randomUUID(),
       lampId,
-      ...parsed.data,
-      completedAt: parsed.data.completedAt ?? new Date(),
+      item: parsed.data.item,
+      category: parsed.data.category,
+      source: parsed.data.source,
+      earlyCompletion,
+      completedAt,
     })
     .returning();
   res.status(201).json(CreateLampHistoryEntryResponse.parse(entry));
@@ -790,7 +828,8 @@ router.post("/device/complete", async (req, res): Promise<void> => {
       item: candidate.item,
       category: candidate.category,
       source: "Lamp Touch",
-      completedAt: new Date(),
+      earlyCompletion: isEarlyWindowCompletion(candidate, now, active.timezone),
+      completedAt: now,
     })
     .returning();
   res.status(201).json(CreateLampHistoryEntryResponse.parse(entry));

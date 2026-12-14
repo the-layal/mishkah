@@ -725,6 +725,7 @@ export const GetLampHistoryResponseItem = zod.object({
   "item": zod.string(),
   "category": zod.enum(['prayer', 'athkar', 'personal']),
   "source": zod.enum(['Lamp Touch', 'NFC Keychain', 'App']),
+  "earlyCompletion": zod.boolean(),
   "completedAt": zod.coerce.date()
 })
 export const GetLampHistoryResponse = zod.array(GetLampHistoryResponseItem)
@@ -754,6 +755,7 @@ export const CreateLampHistoryEntryBody = zod.object({
   "item": zod.string().min(createLampHistoryEntryBodyItemMin).max(createLampHistoryEntryBodyItemMax),
   "category": zod.enum(['prayer', 'athkar', 'personal']),
   "source": zod.enum(['Lamp Touch', 'NFC Keychain', 'App']),
+  "earlyCompletion": zod.boolean().optional(),
   "completedAt": zod.coerce.date().optional()
 })
 
@@ -762,6 +764,7 @@ export const CreateLampHistoryEntryResponse = zod.object({
   "item": zod.string(),
   "category": zod.enum(['prayer', 'athkar', 'personal']),
   "source": zod.enum(['Lamp Touch', 'NFC Keychain', 'App']),
+  "earlyCompletion": zod.boolean(),
   "completedAt": zod.coerce.date()
 })
 
@@ -965,6 +968,7 @@ export const CompleteDeviceReminderResponse = zod.object({
   "item": zod.string(),
   "category": zod.enum(['prayer', 'athkar', 'personal']),
   "source": zod.enum(['Lamp Touch', 'NFC Keychain', 'App']),
+  "earlyCompletion": zod.boolean(),
   "completedAt": zod.coerce.date()
 })
 

@@ -13,5 +13,6 @@ export interface LampHistoryEntry {
   item: string;
   category: LampHistoryEntryCategory;
   source: LampHistoryEntrySource;
+  earlyCompletion: boolean;
   completedAt: Date;
 }

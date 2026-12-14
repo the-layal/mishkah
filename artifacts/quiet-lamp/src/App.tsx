@@ -292,6 +292,33 @@ function isAthkarWindowActive(window: AthkarWindow, schedule: ScheduleItem[], no
   const range = getWindowRange(window, schedule);
   return insideWindow(range.start, range.end, now);
 }
+function isEarlyCompletion(
+  item: string,
+  category: 'prayer' | 'athkar' | 'personal',
+  settings: LampSettings | undefined,
+  schedule: ScheduleItem[],
+  now: Date,
+) {
+  if (!settings || category === 'personal') return false;
+  const thirtyMinutes = 30 * 60 * 1000;
+  const day = 24 * 60 * 60 * 1000;
+  if (category === 'prayer') {
+    const prayerTime = schedule.find((entry) => entry.name === item)?.time;
+    if (!prayerTime) return false;
+    let start = prayerTime.getTime();
+    if (start > now.getTime()) start -= day;
+    const elapsed = now.getTime() - start;
+    return elapsed >= 0 && elapsed <= thirtyMinutes;
+  }
+  const window = item.toLowerCase().startsWith('morning') ? settings.morningWindow : settings.eveningWindow;
+  const range = getWindowRange(window, schedule);
+  let start = range.start.getTime();
+  const end = range.end.getTime();
+  const current = now.getTime();
+  if (end <= start && current < end) start -= day;
+  const elapsed = current - start;
+  return elapsed >= 0 && elapsed <= thirtyMinutes;
+}
 const weekDays = [
   { value: 0, label: 'Sun' },
   { value: 1, label: 'Mon' },
@@ -935,8 +962,13 @@ function Home() {
     client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }) });
   };
   const completeItem = (item: string, category: ReminderChoice['category']) => {
-    createEntry.mutate({ data: { item, category, source: 'App', completedAt: new Date().toISOString() }, params: { lamp: selectedLamp } }, {
-      onSuccess: () => { invalidateHistory(); showToast(`${item} marked complete`); },
+    const completedAt = new Date();
+    const earlyCompletion = isEarlyCompletion(item, category, data, prayerItems, completedAt);
+    createEntry.mutate({ data: { item, category, source: 'App', earlyCompletion, completedAt: completedAt.toISOString() }, params: { lamp: selectedLamp } }, {
+      onSuccess: (saved) => {
+        invalidateHistory();
+        showToast(saved.earlyCompletion ? `🎉 ${item} marked complete — within 30 minutes!` : `${item} marked complete`);
+      },
       onError: () => showToast('Could not save this completion. Try again.'),
     });
   };
@@ -2024,9 +2056,13 @@ function Home() {
           <div className="eyebrow">Completion history</div>
         </div>
       </div>
-      {historyQuery.isLoading ? <p className="subtle">Loading history…</p> : historyQuery.isError ? <p className="subtle">Completion history is unavailable right now.</p> : completedToday.length ? completedToday.map((entry) => <div className="history-row" key={entry.id}>
+      {historyQuery.isLoading ? <p className="subtle">Loading history…</p> : historyQuery.isError ? <p className="subtle">Completion history is unavailable right now.</p> : completedToday.length ? completedToday.map((entry) => <div className={`history-row${entry.earlyCompletion ? ' history-row-early' : ''}`} key={entry.id} data-testid={`row-today-history-${entry.id}`}>
         <div>
-          <div className="label">{entry.item}</div>
+          <div className={`label${entry.earlyCompletion ? ' history-label-early' : ''}`}>
+            {entry.earlyCompletion ? <span className="history-early-emoji" aria-hidden="true">🎉</span> : null}
+            <span>{entry.item}</span>
+            {entry.earlyCompletion ? <span className="history-early-badge">Within 30m</span> : null}
+          </div>
           <div className="subtle history-meta">{formatDateTime(new Date(entry.completedAt), data.use24HourTime)} · {entry.source}</div>
         </div>
         <button type="button" className="btn btn-quiet btn-small" onClick={() => undoHistory(entry)} disabled={undoEntry.isPending} aria-label={`Undo ${entry.item}`} data-testid={`button-undo-${entry.id}`}>
@@ -2101,8 +2137,10 @@ function Tap() {
   const chosen = activeItems.length === 1 && availableChoices.length === 1 ? availableChoices[0] : undefined;
   const record = (entry: ReminderChoice) => {
     lastAttempt.current = entry;
-    createEntry.mutate({ data: { item: entry.item, category: entry.category, source: 'NFC Keychain', completedAt: new Date().toISOString() }, params: { lamp: selectedLamp } }, {
-    onSuccess: (saved) => { setLastEntry(saved); setNotice(`Logged! ${saved.item} completed at ${formatClockTime(new Date(saved.completedAt), settingsQuery.data?.use24HourTime ?? false)}`); client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey() }); client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }) }); },
+    const completedAt = new Date();
+    const earlyCompletion = isEarlyCompletion(entry.item, entry.category, data, schedule.items, completedAt);
+    createEntry.mutate({ data: { item: entry.item, category: entry.category, source: 'NFC Keychain', earlyCompletion, completedAt: completedAt.toISOString() }, params: { lamp: selectedLamp } }, {
+    onSuccess: (saved) => { setLastEntry(saved); setNotice(`${saved.earlyCompletion ? '🎉 ' : ''}Logged! ${saved.item} completed at ${formatClockTime(new Date(saved.completedAt), settingsQuery.data?.use24HourTime ?? false)}`); client.invalidateQueries({ queryKey: getGetLampHistoryQueryKey() }); client.invalidateQueries({ queryKey: getGetDeviceStateQueryKey({ lamp: selectedLamp }) }); },
     onError: () => { autoSubmitted.current = false; setNotice('Could not save. Check your connection and try again.'); },
     });
   };

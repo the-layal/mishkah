@@ -364,6 +364,7 @@ export interface LampHistoryEntry {
   item: string;
   category: LampHistoryEntryCategory;
   source: LampHistoryEntrySource;
+  earlyCompletion: boolean;
   completedAt: string;
 }
 
@@ -393,6 +394,7 @@ export interface LampHistoryInput {
   item: string;
   category: LampHistoryInputCategory;
   source: LampHistoryInputSource;
+  earlyCompletion?: boolean;
   completedAt?: string;
 }
 
