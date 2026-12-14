@@ -1363,30 +1363,6 @@ function Home() {
       </div>
     </section>
 
-    <section className="panel" style={{ marginTop: 16, padding: '20px 22px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-      <div>
-        <div className="eyebrow">When you’re ready</div>
-        <div className="label" style={{ marginTop: 5 }}>{primaryActive?.item ?? 'Nothing waiting right now'}</div>
-        <div className="subtle" style={{ fontSize: 11, marginTop: 4 }}>
-          {activeCount > 1 ? 'One tap completes prayer first; other active reminders stay here.' : primaryActive ? 'Mark this moment complete' : 'The next reminder will appear here.'}
-        </div>
-      </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {activeChoices.map((entry, index) => <button
-          key={entry.item}
-          className={`btn ${index === 0 ? 'btn-primary' : ''}`}
-          disabled={createEntry.isPending}
-          onClick={() => completeItem(entry.item, entry.category)}
-          data-testid={`button-complete-${entry.item.toLowerCase().replaceAll(' ', '-')}`}
-        >
-          {createEntry.isPending ? 'Saving…' : index === 0 ? `Complete ${entry.item}` : `Also complete ${entry.item}`} {index === 0 && <Check size={15} />}
-        </button>)}
-        <Link href="/tap" className="btn btn-small" data-testid="link-fast-tap">Quick tap <ChevronRight size={14} /></Link>
-      </div>
-    </section>
-
-    {createEntry.isError && <ErrorNotice message="We couldn't save that completion." retry={() => primaryActive && completeItem(primaryActive.item, primaryActive.category)} />}
-
     <div className="dashboard-grid" style={{ marginTop: 16 }}>
       {/* Card 1: Prayer times + embedded Prayer schedule settings */}
       <section className="panel" style={{ padding: '20px 22px' }} data-testid="card-prayer-times">
@@ -2048,6 +2024,30 @@ function Home() {
         </div>
       </section>
     </div>
+
+    <section className="panel" style={{ marginTop: 16, padding: '20px 22px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+      <div>
+        <div className="eyebrow">When you’re ready</div>
+        <div className="label" style={{ marginTop: 5 }}>{primaryActive?.item ?? 'Nothing waiting right now'}</div>
+        <div className="subtle" style={{ fontSize: 11, marginTop: 4 }}>
+          {activeCount > 1 ? 'One tap completes prayer first; other active reminders stay here.' : primaryActive ? 'Mark this moment complete' : 'The next reminder will appear here.'}
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {activeChoices.map((entry, index) => <button
+          key={entry.item}
+          className={`btn ${index === 0 ? 'btn-primary' : ''}`}
+          disabled={createEntry.isPending}
+          onClick={() => completeItem(entry.item, entry.category)}
+          data-testid={`button-complete-${entry.item.toLowerCase().replaceAll(' ', '-')}`}
+        >
+          {createEntry.isPending ? 'Saving…' : index === 0 ? `Complete ${entry.item}` : `Also complete ${entry.item}`} {index === 0 && <Check size={15} />}
+        </button>)}
+        <Link href="/tap" className="btn btn-small" data-testid="link-fast-tap">Quick tap <ChevronRight size={14} /></Link>
+      </div>
+    </section>
+
+    {createEntry.isError && <ErrorNotice message="We couldn't save that completion." retry={() => primaryActive && completeItem(primaryActive.item, primaryActive.category)} />}
 
     {/* Row 4: Completion history card (when enabled) */}
     {data.historyEnabled && <section className="panel" style={{ marginTop: 16, padding: '20px 22px' }} data-testid="card-history">
